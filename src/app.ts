@@ -151,8 +151,11 @@ app.route("/api/webhooks", webhooksRouter);
 
 app.get("/", (c) => c.text("RentSafe-ai API is running."));
 
-// Temporary Testing UI for Google Login
+// Temporary Testing UI for Google Login (disabled in production)
 app.get("/test-login", (c) => {
+  if (c.env.NODE_ENV === "production") {
+    return c.json({ message: "Route not found", data: [] }, 404);
+  }
   return c.html(`
     <!DOCTYPE html>
     <html>

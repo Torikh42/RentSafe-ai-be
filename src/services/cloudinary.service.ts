@@ -16,9 +16,9 @@ export class CloudinaryService {
     // Remove invalid characters, replace spaces with underscores, lower case
     return publicId
       .toLowerCase()
-      .replace(/[^a-z0-9_.\-\/]/g, "_")
+      .replace(/[^a-z0-9_.\-/]/g, "_")
       .replace(/_+/g, "_") // remove consecutive underscores
-      .replace(/^[.\/]+|[.\/]+$/g, ""); // remove leading/trailing dots or slashes
+      .replace(/^[./]+|[./]+$/g, ""); // remove leading/trailing dots or slashes
   }
 
   /**
