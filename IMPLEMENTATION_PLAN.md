@@ -435,9 +435,15 @@ dispute_evidence: {
 reviews: {
   (id,
     contractId,
-    reviewerId(text), // userId
-    revieweeId(text), // userId
-    rating(integer), // 1-5
+    reviewerId(
+      text,
+    ), // userId
+    revieweeId(
+      text,
+    ), // userId
+    rating(
+      integer,
+    ), // 1-5
     comment(text),
     createdAt);
 }

@@ -9,7 +9,6 @@ binding = "HYPERDRIVE"
 id = "84d544be300d480689904aeafba505f5"
 localConnectionString = "postgresql://neondb_owner:npg_aXnwETAxb97t@ep-autumn-firefly-a1820olb-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
 
-
 # ============================================================
 # Secrets — DO NOT define secrets in this file.
 # Set via CLI: wrangler secret put <SECRET_NAME>
