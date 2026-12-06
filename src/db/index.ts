@@ -19,7 +19,11 @@ export const getDb = (env: Env) => {
     );
   }
 
-  const client = new pg.Client({ connectionString });
-  client.connect();
+  const client = new pg.Client({
+    connectionString,
+    connectionTimeoutMillis: 10_000,
+  });
+  // pg queues queries until the handshake completes; a failed connect rejects queries instead.
+  client.connect().catch(() => {});
   return drizzle(client, { schema });
 };
