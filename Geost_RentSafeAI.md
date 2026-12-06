@@ -282,13 +282,13 @@ RentSafe AI adopts a sustainable “Safety-as-a-Service” business model that p
 The market potential of RentSafe AI is estimated based on the scale of the student rental ecosystem in Indonesia, as outlined in Chapter I, with particular attention to the circulation of security deposits within informal rental arrangements.
 
 - **Total Addressable Market (TAM): IDR 4.6 Trillion**  
-   Represents the annual value of security deposits among approximately 9.3 million university students, assuming 50% reside in rented accommodations with an average deposit of IDR 1,000,000.
+  Represents the annual value of security deposits among approximately 9.3 million university students, assuming 50% reside in rented accommodations with an average deposit of IDR 1,000,000.
 
 - **Serviceable Available Market (SAM): IDR 1.3 Trillion**  
-   Focuses on major education hubs Jakarta/Depok, Bandung, Yogyakarta, Surabaya, and Malang where rental density and digital adoption are highest.
+  Focuses on major education hubs Jakarta/Depok, Bandung, Yogyakarta, Surabaya, and Malang where rental density and digital adoption are highest.
 
 - **Serviceable Obtainable Market (SOM): IDR 26 Billion**  
-   Based on a conservative **2% market penetration** within the first **18 months** in selected pilot cities.
+  Based on a conservative **2% market penetration** within the first **18 months** in selected pilot cities.
 
 ## **4.3 Adoption Strategy (Go-to-Market)** {#4.3-adoption-strategy-(go-to-market)}
 
@@ -297,13 +297,13 @@ RentSafe AI’s adoption strategy addresses the rental **trust deficit** by leve
 Key adoption channels include:
 
 - **Campus-Based Partnerships:**  
-   Collaboration with Student Executive Boards (BEM) and Student Affairs offices to introduce RentSafe AI during student orientation programs, targeting first-time renters at their most vulnerable stage.
+  Collaboration with Student Executive Boards (BEM) and Student Affairs offices to introduce RentSafe AI during student orientation programs, targeting first-time renters at their most vulnerable stage.
 
 - **Landlord Verification Incentives:**  
-   Landlords using escrow and AI documentation receive a “Deposit Safe” verification label, signaling transparency and accountability to prospective tenants.
+  Landlords using escrow and AI documentation receive a “Deposit Safe” verification label, signaling transparency and accountability to prospective tenants.
 
 - **Targeted Digital Outreach:**  
-   Educational campaigns that highlight common rental disputes and demonstrate how AI-based documentation and escrow mechanisms prevent conflict, emphasizing awareness rather than promotion.
+  Educational campaigns that highlight common rental disputes and demonstrate how AI-based documentation and escrow mechanisms prevent conflict, emphasizing awareness rather than promotion.
 
 ## **4.4 Roadmap & Timeline** {#4.4-roadmap-&-timeline}
 

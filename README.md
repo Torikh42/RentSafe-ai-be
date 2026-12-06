@@ -3,10 +3,10 @@
 > **AI-powered platform untuk menyelesaikan sengketa sewa kos-kosan & apartemen di Indonesia.**
 > Mengatasi "justice gap" di mana biaya hukum (IDR 5-15 juta) > nilai deposit (IDR 1-3 juta).
 
-[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-blue)]()
-[![Hono](https://img.shields.io/badge/Framework-Hono-black)]()
-[![Cloudflare Workers](https://img.shields.io/badge/Runtime-Cloudflare%20Workers-orange)]()
-[![Drizzle ORM](https://img.shields.io/badge/ORM-Drizzle-teal)]()
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-blue)](<>)
+[![Hono](https://img.shields.io/badge/Framework-Hono-black)](<>)
+[![Cloudflare Workers](https://img.shields.io/badge/Runtime-Cloudflare%20Workers-orange)](<>)
+[![Drizzle ORM](https://img.shields.io/badge/ORM-Drizzle-teal)](<>)
 
 ---
 

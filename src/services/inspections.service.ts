@@ -1,5 +1,5 @@
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { generateObject } from "ai";
+import { createGoogle } from "@ai-sdk/google";
+import { generateText, Output } from "ai";
 import { z } from "zod";
 import { inspections, inspectionImages } from "../db/schema";
 import * as schema from "../db/schema";
@@ -54,7 +54,7 @@ export class InspectionsService {
   async analyzeImageCondition(
     imageBuffer: ArrayBuffer,
   ): Promise<AiAnalysisResult> {
-    const googleClient = createGoogleGenerativeAI({
+    const googleClient = createGoogle({
       apiKey: this.geminiApiKey,
     });
 
@@ -72,9 +72,11 @@ export class InspectionsService {
 
     for (const modelId of models) {
       try {
-        const result = await generateObject({
+        const result = await generateText({
           model: googleClient(modelId),
-          schema: AiAnalysisResultSchema,
+          output: Output.object({
+            schema: AiAnalysisResultSchema,
+          }),
           messages: [
             {
               role: "user" as const,
@@ -89,7 +91,7 @@ export class InspectionsService {
           ],
         });
 
-        return result.object;
+        return result.output;
       } catch (error) {
         console.warn(
           `AI Analysis with ${modelId} failed, trying fallback...`,
@@ -253,7 +255,7 @@ export class InspectionsService {
 
     // We prepare the prompt with context from the old analyses and new analyses
     // Text-based delta comparison using Gemini
-    const googleClient = createGoogleGenerativeAI({
+    const googleClient = createGoogle({
       apiKey: this.geminiApiKey,
     });
 
@@ -305,12 +307,14 @@ export class InspectionsService {
 
     for (const modelId of models) {
       try {
-        const result = await generateObject({
+        const result = await generateText({
           model: googleClient(modelId),
-          schema: ComparisonSchema,
+          output: Output.object({
+            schema: ComparisonSchema,
+          }),
           messages: [{ role: "user", content: promptText }],
         });
-        comparisonReport = result.object;
+        comparisonReport = result.output;
         break;
       } catch (error) {
         lastError = error;
