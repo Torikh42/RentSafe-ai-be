@@ -75,4 +75,12 @@ describe("HTTP App Seam (app.fetch)", () => {
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ message: "Route not found", data: [] });
   });
+
+  it("disables /test-login when NODE_ENV is production", async () => {
+    const res = await app.fetch(new Request("http://localhost/test-login"), {
+      ...mockEnv,
+      NODE_ENV: "production",
+    });
+    expect(res.status).toBe(404);
+  });
 });
