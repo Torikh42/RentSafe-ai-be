@@ -1,5 +1,5 @@
-import { generateText, generateObject } from "ai";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { generateText, Output } from "ai";
+import { createGoogle } from "@ai-sdk/google";
 import { z } from "zod";
 
 const FairnessResultSchema = z.object({
@@ -8,7 +8,7 @@ const FairnessResultSchema = z.object({
 });
 
 export class AIService {
-  private google: ReturnType<typeof createGoogleGenerativeAI>;
+  private google: ReturnType<typeof createGoogle>;
   private models = [
     "gemini-3.1-flash-lite",
     "gemini-3-flash",
@@ -17,7 +17,7 @@ export class AIService {
   ];
 
   constructor(apiKey: string) {
-    this.google = createGoogleGenerativeAI({ apiKey });
+    this.google = createGoogle({ apiKey });
   }
 
   async generateContract(
@@ -78,12 +78,14 @@ export class AIService {
     let lastError: unknown = null;
     for (const modelId of this.models) {
       try {
-        const result = await generateObject({
+        const result = await generateText({
           model: this.google(modelId),
-          schema: FairnessResultSchema,
+          output: Output.object({
+            schema: FairnessResultSchema,
+          }),
           prompt,
         });
-        return result.object;
+        return result.output;
       } catch (error) {
         console.warn(
           `Fairness analysis with ${modelId} failed, trying fallback...`,
