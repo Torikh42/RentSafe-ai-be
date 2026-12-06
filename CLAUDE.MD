@@ -293,5 +293,21 @@ wrangler tail        # Watch logs
 
 ---
 
+## Agent skills
+
+### Issue tracker
+
+Backend issues and specs live in GitHub Issues on `Torikh42/RentSafe-ai-be` via `github-mcp-server` or `gh`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Canonical 5-role triage label mapping (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context domain glossary (`../GLOSSARY.md`) and ADRs (`../docs/adr/`) at the workspace root. See `docs/agents/domain.md`.
+
+---
+
 **Last Updated:** 10 April 2026
 **Maintained By:** Claude Code (AI Assistant)
