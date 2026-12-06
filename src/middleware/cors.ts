@@ -2,10 +2,12 @@ import { cors } from "hono/cors";
 import { factory } from "../factory";
 
 export const corsMiddleware = factory.createMiddleware((c, next) => {
-  const frontendUrls = c.env.FRONTEND_URLS;
+  const frontendUrls = c.env?.FRONTEND_URLS as string | string[] | undefined;
   const allowedOrigins = Array.isArray(frontendUrls)
     ? frontendUrls
-    : (frontendUrls as string).split(",").map((url) => url.trim());
+    : typeof frontendUrls === "string"
+      ? frontendUrls.split(",").map((url) => url.trim())
+      : [];
 
   return cors({
     origin: (origin) => {
