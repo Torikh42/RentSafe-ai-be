@@ -17,10 +17,9 @@ import {
   serializeDispute,
   serializeVerdict,
 } from "./disputes.helpers";
+import { buildMediationVerdictInput } from "./disputes.mediation.context";
 import {
-  findDisputeThreadData,
   findLatestVerdict,
-  findPropertyInspections,
   insertVerdict,
   loadDisputeBundle,
   updateDisputeState,
@@ -51,45 +50,20 @@ export async function mediateDispute(
     );
   }
 
-  const [{ messages, evidence, verdicts }, propertyInspections] =
-    await Promise.all([
-      findDisputeThreadData(db, disputeId),
-      findPropertyInspections(db, contract.propertyId),
-    ]);
-
   const nextRound = dispute.mediationRound + 1;
-  const aiService = new DisputeAIService(geminiApiKey);
-  const verdict = await aiService.generateVerdict({
+  const payload = await buildMediationVerdictInput({
+    db,
+    disputeId,
+    propertyId: contract.propertyId,
     depositAmount: contract.depositAmount,
     monthlyRent: contract.monthlyRent,
     contractText: contract.contractText,
     reason: dispute.reason,
-    round: nextRound,
-    inspectionsContext: JSON.stringify(
-      propertyInspections.slice(0, 4).map((i) => ({
-        id: i.id,
-        type: i.type,
-        contractId: i.contractId,
-        summary: i.summary,
-        comparisonReport: i.comparisonReport,
-      })),
-    ),
-    messagesContext: JSON.stringify(
-      messages.map((m) => ({
-        userId: m.userId,
-        round: m.round,
-        message: m.message,
-      })),
-    ),
-    evidenceContext: JSON.stringify(
-      evidence.map((e) => ({
-        type: e.evidenceType,
-        url: e.url,
-        description: e.description,
-      })),
-    ),
-    previousVerdictsContext: JSON.stringify(verdicts),
+    nextRound,
   });
+
+  const aiService = new DisputeAIService(geminiApiKey);
+  const verdict = await aiService.generateVerdict(payload);
 
   const savedVerdict = await insertVerdict(db, {
     id: ulid(),

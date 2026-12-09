@@ -23,6 +23,96 @@ export interface MidtransWebhookPayload {
   payment_type?: string;
 }
 
+type EscrowRow = NonNullable<Awaited<ReturnType<typeof findEscrowByOrderId>>>;
+type PaymentStatus = "pending" | "success" | "failed";
+
+function resolveMidtransStatuses(
+  currentEscrowStatus: EscrowRow["status"],
+  txStatus?: string,
+  fraudStatus?: string,
+): { escrowStatus: EscrowRow["status"]; paymentStatus: PaymentStatus } {
+  if (txStatus === "capture") {
+    return fraudStatus === "accept"
+      ? { escrowStatus: "held", paymentStatus: "success" }
+      : { escrowStatus: "pending", paymentStatus: "pending" };
+  }
+  if (txStatus === "settlement") {
+    return { escrowStatus: "held", paymentStatus: "success" };
+  }
+  if (txStatus === "cancel" || txStatus === "deny" || txStatus === "expire") {
+    return { escrowStatus: "failed", paymentStatus: "failed" };
+  }
+  if (txStatus === "pending") {
+    return { escrowStatus: "pending", paymentStatus: "pending" };
+  }
+  return { escrowStatus: currentEscrowStatus, paymentStatus: "pending" };
+}
+
+async function syncWebhookPaymentRecord(
+  db: DbClient,
+  escrow: EscrowRow,
+  paymentStatus: PaymentStatus,
+  payload: MidtransWebhookPayload,
+) {
+  const transactionId = payload.transaction_id;
+  const existing = await findExistingWebhookPayment(
+    db,
+    escrow.id,
+    transactionId,
+  );
+  const paidAt = paymentStatus === "success" ? new Date() : null;
+
+  if (existing) {
+    await updatePaymentRecord(db, existing.id, {
+      status: paymentStatus,
+      midtransTransactionId: transactionId ?? existing.midtransTransactionId,
+      paymentMethod: payload.payment_type ?? existing.paymentMethod,
+      paidAt: paidAt ?? existing.paidAt,
+    });
+    return;
+  }
+
+  await insertPaymentRecord(db, {
+    id: ulid(),
+    escrowId: escrow.id,
+    type: "deposit",
+    amount: escrow.amount,
+    status: paymentStatus,
+    midtransTransactionId: transactionId ?? null,
+    paymentMethod: payload.payment_type ?? null,
+    paidAt,
+  });
+}
+
+async function activateContractOnPaymentSuccess(
+  db: DbClient,
+  contractId: string,
+  requestId?: string,
+) {
+  const contract = await findContractById(db, contractId);
+  logger.info("webhook.midtrans.contract_checked", {
+    requestId,
+    contractId,
+    status: contract?.status,
+  });
+
+  if (!contract) return;
+  if (contract.status === "pending_payment") {
+    await activateContract(db, contract.id);
+    logger.info("webhook.midtrans.contract_activated", {
+      requestId,
+      contractId: contract.id,
+    });
+    return;
+  }
+
+  logger.warn("webhook.midtrans.unexpected_contract_status", {
+    requestId,
+    contractId: contract.id,
+    status: contract.status,
+  });
+}
+
 export async function processMidtransWebhook(
   db: DbClient,
   midtransConfig: { serverKey: string; isProduction: boolean },
@@ -55,7 +145,6 @@ export async function processMidtransWebhook(
     grossAmount,
     signatureKey,
   );
-
   if (!isValid) {
     logger.warn("webhook.midtrans.invalid_signature", { requestId, orderId });
     return {
@@ -71,80 +160,17 @@ export async function processMidtransWebhook(
     return { statusCode: 404, status: "error", message: "Escrow not found" };
   }
 
-  const txStatus = payload.transaction_status;
-  const fraudStatus = payload.fraud_status;
-
-  let newStatus: typeof escrow.status = escrow.status;
-  let paymentStatus: "pending" | "success" | "failed" = "pending";
-
-  if (txStatus === "capture") {
-    newStatus = fraudStatus === "accept" ? "held" : "pending";
-    paymentStatus = fraudStatus === "accept" ? "success" : "pending";
-  } else if (txStatus === "settlement") {
-    newStatus = "held";
-    paymentStatus = "success";
-  } else if (
-    txStatus === "cancel" ||
-    txStatus === "deny" ||
-    txStatus === "expire"
-  ) {
-    newStatus = "failed";
-    paymentStatus = "failed";
-  } else if (txStatus === "pending") {
-    newStatus = "pending";
-    paymentStatus = "pending";
-  }
-
-  await updateEscrowStatusById(db, escrow.id, newStatus);
-
-  const transactionId = payload.transaction_id;
-  const existing = await findExistingWebhookPayment(
-    db,
-    escrow.id,
-    transactionId,
+  const { escrowStatus, paymentStatus } = resolveMidtransStatuses(
+    escrow.status,
+    payload.transaction_status,
+    payload.fraud_status,
   );
 
-  if (existing) {
-    await updatePaymentRecord(db, existing.id, {
-      status: paymentStatus,
-      midtransTransactionId: transactionId ?? existing.midtransTransactionId,
-      paymentMethod: payload.payment_type ?? existing.paymentMethod,
-      paidAt: paymentStatus === "success" ? new Date() : existing.paidAt,
-    });
-  } else {
-    await insertPaymentRecord(db, {
-      id: ulid(),
-      escrowId: escrow.id,
-      type: "deposit",
-      amount: escrow.amount,
-      status: paymentStatus,
-      midtransTransactionId: transactionId ?? null,
-      paymentMethod: payload.payment_type ?? null,
-      paidAt: paymentStatus === "success" ? new Date() : null,
-    });
-  }
+  await updateEscrowStatusById(db, escrow.id, escrowStatus);
+  await syncWebhookPaymentRecord(db, escrow, paymentStatus, payload);
 
   if (paymentStatus === "success") {
-    const contract = await findContractById(db, escrow.contractId);
-    logger.info("webhook.midtrans.contract_checked", {
-      requestId,
-      contractId: escrow.contractId,
-      status: contract?.status,
-    });
-
-    if (contract && contract.status === "pending_payment") {
-      await activateContract(db, contract.id);
-      logger.info("webhook.midtrans.contract_activated", {
-        requestId,
-        contractId: contract.id,
-      });
-    } else if (contract) {
-      logger.warn("webhook.midtrans.unexpected_contract_status", {
-        requestId,
-        contractId: contract.id,
-        status: contract.status,
-      });
-    }
+    await activateContractOnPaymentSuccess(db, escrow.contractId, requestId);
   }
 
   return { statusCode: 200, status: "success", message: "Webhook processed" };
