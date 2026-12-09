@@ -1,7 +1,9 @@
 import { createRoute } from "@hono/zod-openapi";
-import { updateRoleSchema, updateRoleResponseSchema } from "./users.schema";
+import { errorJsonContent } from "@/lib/common-schemas";
+import { updateRoleResponseSchema, updateRoleSchema } from "./users.schema";
 
 export const updateRoleRoute = createRoute({
+  operationId: "updateMyRole",
   method: "patch",
   path: "/me",
   tags: ["Users"],
@@ -25,6 +27,7 @@ export const updateRoleRoute = createRoute({
     },
     401: {
       description: "Unauthorized",
+      content: errorJsonContent,
     },
   },
 });

@@ -1,40 +1,14 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { standardErrorResponses } from "@/lib/common-schemas";
 import {
   AdminResolveBodySchema,
   DisputeActionResponseSchema,
-  DisputeErrorSchema,
   DisputeParamSchema,
   DisputeVerdictSchema,
 } from "./disputes.schema";
 
-const errResponses = {
-  400: {
-    description: "Bad Request",
-    content: { "application/json": { schema: DisputeErrorSchema } },
-  },
-  401: {
-    description: "Unauthorized",
-    content: { "application/json": { schema: DisputeErrorSchema } },
-  },
-  403: {
-    description: "Forbidden",
-    content: { "application/json": { schema: DisputeErrorSchema } },
-  },
-  404: {
-    description: "Not Found",
-    content: { "application/json": { schema: DisputeErrorSchema } },
-  },
-  409: {
-    description: "Conflict",
-    content: { "application/json": { schema: DisputeErrorSchema } },
-  },
-  500: {
-    description: "Internal Server Error",
-    content: { "application/json": { schema: DisputeErrorSchema } },
-  },
-};
-
 export const mediateDisputeRoute = createRoute({
+  operationId: "mediateDispute",
   method: "post",
   path: "/{id}/mediate",
   tags: ["Disputes"],
@@ -49,11 +23,12 @@ export const mediateDisputeRoute = createRoute({
         },
       },
     },
-    ...errResponses,
+    ...standardErrorResponses,
   },
 });
 
 export const acceptVerdictRoute = createRoute({
+  operationId: "acceptDisputeVerdict",
   method: "post",
   path: "/{id}/accept",
   tags: ["Disputes"],
@@ -64,11 +39,12 @@ export const acceptVerdictRoute = createRoute({
       description: "Verdict accepted",
       content: { "application/json": { schema: DisputeActionResponseSchema } },
     },
-    ...errResponses,
+    ...standardErrorResponses,
   },
 });
 
 export const rejectVerdictRoute = createRoute({
+  operationId: "rejectDisputeVerdict",
   method: "post",
   path: "/{id}/reject",
   tags: ["Disputes"],
@@ -79,11 +55,12 @@ export const rejectVerdictRoute = createRoute({
       description: "Verdict rejected",
       content: { "application/json": { schema: DisputeActionResponseSchema } },
     },
-    ...errResponses,
+    ...standardErrorResponses,
   },
 });
 
 export const adminResolveDisputeRoute = createRoute({
+  operationId: "adminResolveDispute",
   method: "post",
   path: "/{id}/admin-resolve",
   tags: ["Disputes"],
@@ -99,6 +76,6 @@ export const adminResolveDisputeRoute = createRoute({
       description: "Dispute resolved and escrow settled by admin",
       content: { "application/json": { schema: DisputeActionResponseSchema } },
     },
-    ...errResponses,
+    ...standardErrorResponses,
   },
 });

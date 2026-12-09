@@ -1,7 +1,9 @@
-import { eq } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import * as schema from "@/db/schema";
-import { contracts, disputes, escrows } from "@/db/schema";
+import type {
+  disputeEvidence,
+  disputeMessages,
+  disputeVerdicts,
+  disputes,
+} from "@/db/schema";
 
 const toIso = (d: Date | string) => (d instanceof Date ? d.toISOString() : d);
 const toOptIso = (d: Date | string | null | undefined) => (d ? toIso(d) : null);
@@ -25,15 +27,11 @@ export function serializeDispute(d: typeof disputes.$inferSelect) {
   };
 }
 
-export function serializeMessage(
-  m: typeof schema.disputeMessages.$inferSelect,
-) {
+export function serializeMessage(m: typeof disputeMessages.$inferSelect) {
   return { ...m, createdAt: toIso(m.createdAt) };
 }
 
-export function serializeEvidence(
-  e: typeof schema.disputeEvidence.$inferSelect,
-) {
+export function serializeEvidence(e: typeof disputeEvidence.$inferSelect) {
   return {
     ...e,
     description: e.description ?? null,
@@ -41,29 +39,12 @@ export function serializeEvidence(
   };
 }
 
-export function serializeVerdict(
-  v: typeof schema.disputeVerdicts.$inferSelect,
-) {
+export function serializeVerdict(v: typeof disputeVerdicts.$inferSelect) {
   return {
     ...v,
     issuedByUserId: v.issuedByUserId ?? null,
     createdAt: toIso(v.createdAt),
   };
-}
-
-export async function loadDisputeWithContractAndEscrow(
-  db: NodePgDatabase<typeof schema>,
-  disputeId: string,
-) {
-  const [row] = await db
-    .select({ dispute: disputes, contract: contracts, escrow: escrows })
-    .from(disputes)
-    .innerJoin(contracts, eq(disputes.contractId, contracts.id))
-    .innerJoin(escrows, eq(disputes.escrowId, escrows.id))
-    .where(eq(disputes.id, disputeId))
-    .limit(1);
-
-  return row ?? null;
 }
 
 export function isDisputeParticipant(

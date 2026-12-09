@@ -1,8 +1,8 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { standardErrorResponses } from "@/lib/common-schemas";
 import {
   DisputeActionResponseSchema,
   DisputeDetailResponseSchema,
-  DisputeErrorSchema,
   DisputeEvidenceSchema,
   DisputeItemSchema,
   DisputeMessageSchema,
@@ -12,34 +12,8 @@ import {
   PostDisputeMessageBodySchema,
 } from "./disputes.schema";
 
-const errResponses = {
-  400: {
-    description: "Bad Request",
-    content: { "application/json": { schema: DisputeErrorSchema } },
-  },
-  401: {
-    description: "Unauthorized",
-    content: { "application/json": { schema: DisputeErrorSchema } },
-  },
-  403: {
-    description: "Forbidden",
-    content: { "application/json": { schema: DisputeErrorSchema } },
-  },
-  404: {
-    description: "Not Found",
-    content: { "application/json": { schema: DisputeErrorSchema } },
-  },
-  409: {
-    description: "Conflict",
-    content: { "application/json": { schema: DisputeErrorSchema } },
-  },
-  500: {
-    description: "Internal Server Error",
-    content: { "application/json": { schema: DisputeErrorSchema } },
-  },
-};
-
 export const openDisputeRoute = createRoute({
+  operationId: "openDispute",
   method: "post",
   path: "/",
   tags: ["Disputes"],
@@ -54,11 +28,12 @@ export const openDisputeRoute = createRoute({
       description: "Dispute opened",
       content: { "application/json": { schema: DisputeActionResponseSchema } },
     },
-    ...errResponses,
+    ...standardErrorResponses,
   },
 });
 
 export const listMyDisputesRoute = createRoute({
+  operationId: "listMyDisputes",
   method: "get",
   path: "/my",
   tags: ["Disputes"],
@@ -76,11 +51,12 @@ export const listMyDisputesRoute = createRoute({
         },
       },
     },
-    ...errResponses,
+    ...standardErrorResponses,
   },
 });
 
 export const getDisputeDetailRoute = createRoute({
+  operationId: "getDisputeDetail",
   method: "get",
   path: "/{id}",
   tags: ["Disputes"],
@@ -91,11 +67,12 @@ export const getDisputeDetailRoute = createRoute({
       description: "Dispute details",
       content: { "application/json": { schema: DisputeDetailResponseSchema } },
     },
-    ...errResponses,
+    ...standardErrorResponses,
   },
 });
 
 export const postDisputeMessageRoute = createRoute({
+  operationId: "postDisputeMessage",
   method: "post",
   path: "/{id}/messages",
   tags: ["Disputes"],
@@ -115,11 +92,12 @@ export const postDisputeMessageRoute = createRoute({
         },
       },
     },
-    ...errResponses,
+    ...standardErrorResponses,
   },
 });
 
 export const uploadDisputeEvidenceRoute = createRoute({
+  operationId: "uploadDisputeEvidence",
   method: "post",
   path: "/{id}/evidence",
   tags: ["Disputes"],
@@ -152,6 +130,6 @@ export const uploadDisputeEvidenceRoute = createRoute({
         },
       },
     },
-    ...errResponses,
+    ...standardErrorResponses,
   },
 });

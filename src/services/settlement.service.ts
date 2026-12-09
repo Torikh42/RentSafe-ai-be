@@ -1,8 +1,8 @@
 import { and, eq } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ulid } from "ulid";
-import * as schema from "../db/schema";
-import { contracts, escrows, payments } from "../db/schema";
+import type { DbClient } from "@/db";
+import { contracts, escrows, payments } from "@/db/schema";
+import { DomainError } from "@/lib/errors";
 import type { PayoutReceipt, PayoutService } from "./payout.service";
 
 export type SettlementErrorCode =
@@ -11,14 +11,16 @@ export type SettlementErrorCode =
   | "ALREADY_SETTLED"
   | "INVALID_STATE";
 
-export class SettlementError extends Error {
+export class SettlementError extends DomainError {
+  readonly httpStatus: 400 | 404 | 409;
+
   constructor(
     public readonly code: SettlementErrorCode,
     public readonly status: 400 | 404 | 409,
     message: string,
   ) {
-    super(message);
-    this.name = "SettlementError";
+    super(message, { publicMessage: message });
+    this.httpStatus = status;
   }
 }
 
@@ -41,7 +43,7 @@ export interface SettlementResult {
  * records Payment ledger entries, and transitions the Contract to completed.
  */
 export async function executeEscrowSettlement(
-  db: NodePgDatabase<typeof schema>,
+  db: DbClient,
   payoutService: PayoutService,
   params: { escrowId: string; deductionAmount: number },
 ): Promise<SettlementResult> {

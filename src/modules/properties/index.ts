@@ -5,12 +5,12 @@ import {
   deletePropertyHandler,
   getMyPropertiesHandler,
   updatePropertyHandler,
-} from "./handlers/landlord.handler";
+} from "./handlers/landlord.handlers";
 import {
   getPropertyDetailHandler,
   listPropertiesHandler,
   searchPropertiesHandler,
-} from "./handlers/public.handler";
+} from "./handlers/public.handlers";
 import {
   createPropertyRoute,
   deletePropertyRoute,
@@ -40,7 +40,7 @@ propertiesRouter.openapi(getMyPropertiesRoute, getMyPropertiesHandler);
 propertiesRouter.openapi(updatePropertyRoute, updatePropertyHandler);
 propertiesRouter.openapi(deletePropertyRoute, deletePropertyHandler);
 
-// Public detail route registered after /my so "my" is never matched as :id
+// Public detail route registered after /me so "me" is never matched as :id
 propertiesRouter.openapi(getPropertyDetailRoute, getPropertyDetailHandler);
 
 export default propertiesRouter;

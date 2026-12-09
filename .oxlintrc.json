@@ -60,6 +60,8 @@
       "warn",
       { "max": 200, "skipBlankLines": true, "skipComments": true }
     ],
+    "eslint/complexity": ["error", { "max": 20, "variant": "classic" }],
+    "no-console": "error",
     "oxc/bad-array-method-on-arguments": "warn",
     "oxc/bad-char-at-comparison": "warn",
     "oxc/bad-comparison-sequence": "warn",
@@ -112,7 +114,27 @@
     "unicorn/prefer-set-size": "warn",
     "unicorn/prefer-string-starts-ends-with": "warn"
   },
-  "overrides": [],
+  "overrides": [
+    {
+      "files": [
+        "src/lib/logger.ts",
+        "src/scripts/**",
+        "scripts/**",
+        "scratch/**"
+      ],
+      "rules": {
+        "no-console": "off"
+      }
+    },
+    {
+      "files": ["tests/**"],
+      "rules": {
+        "max-lines": "off",
+        "unicorn/no-thenable": "off",
+        "no-console": "off"
+      }
+    }
+  ],
   "settings": {
     "jsdoc": {
       "ignorePrivate": false,

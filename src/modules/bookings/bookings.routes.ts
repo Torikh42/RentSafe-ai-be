@@ -11,6 +11,7 @@ const paramIdSchema = z.object({
 });
 
 export const createBookingRoute = createRoute({
+  operationId: "createBooking",
   method: "post",
   path: "/",
   tags: ["Bookings"],
@@ -36,6 +37,7 @@ export const createBookingRoute = createRoute({
 });
 
 export const getMyBookingsRoute = createRoute({
+  operationId: "listMyBookings",
   method: "get",
   path: "/my",
   tags: ["Bookings"],
@@ -56,6 +58,7 @@ export const getMyBookingsRoute = createRoute({
 });
 
 export const acceptBookingRoute = createRoute({
+  operationId: "acceptBooking",
   method: "post",
   path: "/{id}/accept",
   tags: ["Bookings"],
@@ -85,6 +88,7 @@ export const acceptBookingRoute = createRoute({
 });
 
 export const rejectBookingRoute = createRoute({
+  operationId: "rejectBooking",
   method: "post",
   path: "/{id}/reject",
   tags: ["Bookings"],
@@ -114,6 +118,7 @@ export const rejectBookingRoute = createRoute({
 });
 
 export const cancelBookingRoute = createRoute({
+  operationId: "cancelBooking",
   method: "post",
   path: "/{id}/cancel",
   tags: ["Bookings"],

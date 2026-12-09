@@ -1,13 +1,10 @@
-import { eq } from "drizzle-orm";
-import type { getDb } from "../../db";
-import { users } from "../../db/schema";
+import type { DbClient } from "@/db";
+import { updateUserRole } from "./users.repository";
 
 export class UsersService {
-  constructor(private db: ReturnType<typeof getDb>) {}
+  constructor(private db: DbClient) {}
 
   async updateRole(userId: string, role: "tenant" | "landlord") {
-    await this.db.update(users).set({ role }).where(eq(users.id, userId));
-
-    return role;
+    return updateUserRole(this.db, userId, role);
   }
 }

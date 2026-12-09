@@ -8,6 +8,7 @@ import {
 } from "../properties.schema";
 
 export const listPropertiesRoute = createRoute({
+  operationId: "listProperties",
   method: "get",
   path: "/",
   tags: ["Properties"],
@@ -37,6 +38,7 @@ export const listPropertiesRoute = createRoute({
 });
 
 export const getPropertyDetailRoute = createRoute({
+  operationId: "getPropertyDetail",
   method: "get",
   path: "/{id}",
   tags: ["Properties"],
@@ -77,6 +79,7 @@ export const getPropertyDetailRoute = createRoute({
 });
 
 export const searchPropertiesRoute = createRoute({
+  operationId: "searchProperties",
   method: "get",
   path: "/search",
   tags: ["Properties"],
