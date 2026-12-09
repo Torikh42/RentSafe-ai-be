@@ -1,25 +1,21 @@
 import type { RouteHandler } from "@hono/zod-openapi";
-import type { AppEnv } from "../../factory";
-import { getAuth } from "../../auth";
-import { getDb } from "../../db";
-import { properties, bookings, contracts, users } from "../../db/schema";
 import { eq, inArray } from "drizzle-orm";
-import { getStatisticsRoute } from "./statistics.routes";
+import { getDb } from "@/db";
+import { bookings, contracts, properties, users } from "@/db/schema";
+import type { AppEnv } from "@/factory";
+import { UnauthorizedError } from "@/lib/errors";
+import { logger } from "@/lib/logger";
+import type { getStatisticsRoute } from "./statistics.routes";
 
 export const getStatisticsHandler: RouteHandler<
   typeof getStatisticsRoute,
   AppEnv
 > = async (c) => {
-  const auth = getAuth(c.env);
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  const user = c.get("user");
+  if (!user) throw new UnauthorizedError();
 
-  if (!session?.user) {
-    return c.json({ message: "Unauthorized" }, 401);
-  }
-
-  // @ts-ignore
-  const role = (session.user.role as string) || "tenant";
-  const userId = session.user.id;
+  const role = user.role;
+  const userId = user.id;
   const db = getDb(c.env);
 
   try {
@@ -192,7 +188,10 @@ export const getStatisticsHandler: RouteHandler<
       );
     }
   } catch (error) {
-    console.error("Get statistics error:", error);
+    logger.error("statistics.get_failed", {
+      requestId: c.get("requestId"),
+      error,
+    });
     return c.json({ message: "Internal Server Error" }, 500);
   }
 };

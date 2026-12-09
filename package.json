@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "openapi:generate": "bun run src/scripts/generate-openapi.ts",
+    "openapi:check": "bun run openapi:generate && git diff --exit-code -- openapi.json",
     "build": "tsc --noEmit",
     "deploy": "wrangler deploy --minify",
     "test": "bun scripts/test-isolated.ts",

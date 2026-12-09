@@ -1,3 +1,5 @@
+import { logger } from "@/lib/logger";
+
 /**
  * Cloudinary service untuk upload dan manage images
  * Menggunakan Cloudinary REST API via fetch (kompatibel dengan Cloudflare Workers)
@@ -99,7 +101,7 @@ export class CloudinaryService {
       const result = (await response.json()) as any;
       return result.secure_url;
     } catch (error) {
-      console.error("Cloudinary upload error:", error);
+      logger.error("cloudinary.upload_failed", { error });
       throw new Error(
         `Gagal upload ke Cloudinary: ${error instanceof Error ? error.message : "Unknown error"}`,
       );
@@ -154,7 +156,7 @@ export class CloudinaryService {
       const result = (await response.json()) as any;
       return result.secure_url;
     } catch (error) {
-      console.error("Cloudinary update error:", error);
+      logger.error("cloudinary.update_failed", { error });
       throw new Error(
         `Gagal update di Cloudinary: ${error instanceof Error ? error.message : "Unknown error"}`,
       );
@@ -181,16 +183,16 @@ export class CloudinaryService {
 
       if (!response.ok) {
         if (response.status === 404) return null;
-        console.error(
-          `Cloudinary API error (${response.status}):`,
-          await response.text(),
-        );
+        logger.error("cloudinary.get_file_http_error", {
+          status: response.status,
+          detail: await response.text(),
+        });
         return null;
       }
 
       return (await response.json()) as Record<string, unknown>;
     } catch (error) {
-      console.error("Cloudinary get file error:", error);
+      logger.error("cloudinary.get_file_failed", { error });
       return null;
     }
   }
@@ -228,10 +230,10 @@ export class CloudinaryService {
       );
 
       if (!response.ok) {
-        console.error(
-          `Cloudinary API error (${response.status}):`,
-          await response.text(),
-        );
+        logger.error("cloudinary.delete_http_error", {
+          status: response.status,
+          detail: await response.text(),
+        });
         return false;
       }
 
@@ -239,7 +241,7 @@ export class CloudinaryService {
       const result = (await response.json()) as any;
       return result.result === "ok" || result.result === "not found";
     } catch (error) {
-      console.error("Cloudinary delete error:", error);
+      logger.error("cloudinary.delete_failed", { error });
       return false;
     }
   }

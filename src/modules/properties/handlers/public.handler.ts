@@ -5,8 +5,9 @@ import type {
   getPropertyDetailRoute,
   searchPropertiesRoute,
 } from "../routes/public.routes";
-import { getDb } from "../../../db";
-import { properties } from "../../../db/schema";
+import { getDb } from "@/db";
+import { properties } from "@/db/schema";
+import { logger } from "@/lib/logger";
 import { PropertiesService } from "../properties.service";
 import type { InferSelectModel } from "drizzle-orm";
 
@@ -43,7 +44,10 @@ export const listPropertiesHandler: RouteHandler<
       200 as const,
     );
   } catch (err) {
-    console.error("[listPropertiesHandler] ERROR:", err);
+    logger.error("properties.list_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error", data: [] }, 500 as const);
   }
 };
@@ -83,7 +87,10 @@ export const getPropertyDetailHandler: RouteHandler<
       200 as const,
     );
   } catch (err) {
-    console.error("[getPropertyDetailHandler] ERROR:", err);
+    logger.error("properties.detail_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error", data: [] }, 500 as const);
   }
 };
@@ -124,7 +131,10 @@ export const searchPropertiesHandler: RouteHandler<
       200 as const,
     );
   } catch (err) {
-    console.error("[searchPropertiesHandler] ERROR:", err);
+    logger.error("properties.search_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error", data: [] }, 500 as const);
   }
 };

@@ -1,6 +1,7 @@
 import { generateText, Output } from "ai";
 import { createGoogle } from "@ai-sdk/google";
 import { z } from "zod";
+import { logger } from "@/lib/logger";
 import { GEMINI_MODELS } from "./ai-models";
 
 const FairnessResultSchema = z.object({
@@ -49,10 +50,7 @@ export class AIService {
         });
         return text;
       } catch (error) {
-        console.warn(
-          `Contract generation with ${modelId} failed, trying fallback...`,
-          error,
-        );
+        logger.warn("ai.contract_fallback", { modelId, error });
         lastError = error;
       }
     }
@@ -83,10 +81,7 @@ export class AIService {
         });
         return result.output;
       } catch (error) {
-        console.warn(
-          `Fairness analysis with ${modelId} failed, trying fallback...`,
-          error,
-        );
+        logger.warn("ai.fairness_fallback", { modelId, error });
         lastError = error;
       }
     }

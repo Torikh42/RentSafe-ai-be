@@ -1,11 +1,5 @@
-import { createRouter } from "../../factory";
-import {
-  acceptBookingRoute,
-  cancelBookingRoute,
-  createBookingRoute,
-  getMyBookingsRoute,
-  rejectBookingRoute,
-} from "./bookings.routes";
+import { createRouter } from "@/factory";
+import { authMiddleware } from "@/middleware/auth";
 import {
   acceptBookingHandler,
   cancelBookingHandler,
@@ -13,8 +7,19 @@ import {
   getMyBookingsHandler,
   rejectBookingHandler,
 } from "./bookings.handlers";
+import {
+  acceptBookingRoute,
+  cancelBookingRoute,
+  createBookingRoute,
+  getMyBookingsRoute,
+  rejectBookingRoute,
+} from "./bookings.routes";
 
-const bookingsRouter = createRouter()
+const bookingsRouter = createRouter();
+
+bookingsRouter.use("*", authMiddleware);
+
+bookingsRouter
   .openapi(createBookingRoute, createBookingHandler)
   .openapi(getMyBookingsRoute, getMyBookingsHandler)
   .openapi(acceptBookingRoute, acceptBookingHandler)

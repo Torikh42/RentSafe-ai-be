@@ -1,6 +1,7 @@
 import type { RouteHandler } from "@hono/zod-openapi";
-import type { AppEnv } from "../../factory";
-import { getDb } from "../../db";
+import type { AppEnv } from "@/factory";
+import { getDb } from "@/db";
+import { logger } from "@/lib/logger";
 import { InspectionsService } from "../../services/inspections.service";
 import { CloudinaryService } from "../../services/cloudinary.service";
 import {
@@ -104,7 +105,10 @@ export const analyzeInspectionHandler: RouteHandler<
     }
     return c.json(inspection, 201);
   } catch (error) {
-    console.error("Inspection error:", error);
+    logger.error("inspections.analyze_failed", {
+      requestId: c.get("requestId"),
+      error,
+    });
     return c.json({ error: "Failed to process inspection" }, 500);
   }
 };
@@ -201,7 +205,10 @@ export const getPropertyInspectionsHandler: RouteHandler<
 
     return c.json(sanitizedInspections, 200);
   } catch (error) {
-    console.error("Get inspections error:", error);
+    logger.error("inspections.list_failed", {
+      requestId: c.get("requestId"),
+      error,
+    });
     return c.json({ error: "Failed to retrieve inspections" }, 500);
   }
 };
@@ -267,7 +274,10 @@ export const compareInspectionsHandler: RouteHandler<
     }
     return c.json(result, 200);
   } catch (error) {
-    console.error("Compare inspections error:", error);
+    logger.error("inspections.compare_failed", {
+      requestId: c.get("requestId"),
+      error,
+    });
     if (error instanceof Error && error.message.includes("not found")) {
       return c.json({ error: error.message }, 404);
     }

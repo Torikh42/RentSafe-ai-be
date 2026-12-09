@@ -1,6 +1,7 @@
 import type { RouteHandler } from "@hono/zod-openapi";
-import type { AppEnv } from "../../factory";
-import { getAuth } from "../../auth";
+import type { AppEnv } from "@/factory";
+import { UnauthorizedError } from "@/lib/errors";
+import { logger } from "@/lib/logger";
 import {
   createBooking,
   getMyBookings,
@@ -47,18 +48,14 @@ export const createBookingHandler: RouteHandler<
   typeof createBookingRoute,
   AppEnv
 > = async (c) => {
-  const auth = getAuth(c.env);
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-
-  if (!session?.user) {
-    return c.json({ message: "Unauthorized" }, 401);
-  }
+  const user = c.get("user");
+  if (!user) throw new UnauthorizedError();
 
   try {
     const { propertyId, startDate, endDate } = c.req.valid("json");
     const booking = await createBooking(
       c.env,
-      session.user.id,
+      user.id,
       propertyId,
       startDate,
       endDate,
@@ -80,25 +77,21 @@ export const getMyBookingsHandler: RouteHandler<
   typeof getMyBookingsRoute,
   AppEnv
 > = async (c) => {
-  const auth = getAuth(c.env);
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-
-  if (!session?.user) {
-    return c.json({ message: "Unauthorized" }, 401);
-  }
-
-  // @ts-ignore - session.user.role is added in auth config
-  const role = (session.user.role as string) || "tenant";
+  const user = c.get("user");
+  if (!user) throw new UnauthorizedError();
 
   try {
-    const bookings = await getMyBookings(c.env, session.user.id, role);
+    const bookings = await getMyBookings(c.env, user.id, user.role);
     const formattedBookings = bookings.map(formatBookingDates);
     return c.json(
       { message: "List of user bookings", data: formattedBookings },
       200,
     );
   } catch (error) {
-    console.error("Get my bookings error:", error);
+    logger.error("bookings.get_my_failed", {
+      requestId: c.get("requestId"),
+      error,
+    });
     return c.json({ message: "Internal Server Error" }, 500);
   }
 };
@@ -107,22 +100,16 @@ export const acceptBookingHandler: RouteHandler<
   typeof acceptBookingRoute,
   AppEnv
 > = async (c) => {
-  const auth = getAuth(c.env);
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  const user = c.get("user");
+  if (!user) throw new UnauthorizedError();
 
-  if (!session?.user) {
-    return c.json({ message: "Unauthorized" }, 401);
-  }
-
-  // @ts-ignore
-  const role = (session.user.role as string) || "tenant";
   const { id } = c.req.valid("param");
 
   try {
     const booking = await updateBookingStatus(
       c.env,
-      session.user.id,
-      role,
+      user.id,
+      user.role,
       id,
       "accept",
     );
@@ -146,22 +133,16 @@ export const rejectBookingHandler: RouteHandler<
   typeof rejectBookingRoute,
   AppEnv
 > = async (c) => {
-  const auth = getAuth(c.env);
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  const user = c.get("user");
+  if (!user) throw new UnauthorizedError();
 
-  if (!session?.user) {
-    return c.json({ message: "Unauthorized" }, 401);
-  }
-
-  // @ts-ignore
-  const role = (session.user.role as string) || "tenant";
   const { id } = c.req.valid("param");
 
   try {
     const booking = await updateBookingStatus(
       c.env,
-      session.user.id,
-      role,
+      user.id,
+      user.role,
       id,
       "reject",
     );
@@ -185,22 +166,16 @@ export const cancelBookingHandler: RouteHandler<
   typeof cancelBookingRoute,
   AppEnv
 > = async (c) => {
-  const auth = getAuth(c.env);
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  const user = c.get("user");
+  if (!user) throw new UnauthorizedError();
 
-  if (!session?.user) {
-    return c.json({ message: "Unauthorized" }, 401);
-  }
-
-  // @ts-ignore
-  const role = (session.user.role as string) || "tenant";
   const { id } = c.req.valid("param");
 
   try {
     const booking = await updateBookingStatus(
       c.env,
-      session.user.id,
-      role,
+      user.id,
+      user.role,
       id,
       "cancel",
     );

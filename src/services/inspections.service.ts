@@ -6,6 +6,7 @@ import * as schema from "../db/schema";
 import { eq, and, desc, inArray } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { CloudinaryService } from "./cloudinary.service";
+import { logger } from "@/lib/logger";
 import { GEMINI_MODELS } from "./ai-models";
 
 // Define the schema for the AI response
@@ -89,16 +90,13 @@ export class InspectionsService {
 
         return result.output;
       } catch (error) {
-        console.warn(
-          `AI Analysis with ${modelId} failed, trying fallback...`,
-          error,
-        );
+        logger.warn("ai.inspection_fallback", { modelId, error });
         lastError = error;
         // Continue to next model
       }
     }
 
-    console.error("All AI models failed to analyze the image.");
+    logger.error("ai.inspection_all_failed", { error: lastError });
     throw (
       lastError ||
       new Error("Failed to analyze image with any available AI model.")
@@ -315,7 +313,7 @@ export class InspectionsService {
     }
 
     if (!comparisonReport) {
-      console.error("Comparison AI failed", lastError);
+      logger.error("ai.inspection_compare_failed", { error: lastError });
       throw new Error("Failed to compare inspections with AI");
     }
 

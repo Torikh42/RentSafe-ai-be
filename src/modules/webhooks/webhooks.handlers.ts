@@ -3,6 +3,7 @@ import { getDb } from "@/db";
 import { escrows, payments, contracts } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { verifySignature } from "@/services/midtrans.service";
+import { logger } from "@/lib/logger";
 import { ulid } from "ulid";
 import type { RouteHandler } from "@hono/zod-openapi";
 import type { midtransWebhookRoute } from "./webhooks.routes";
@@ -40,9 +41,10 @@ export const midtransWebhookHandler: RouteHandler<
     );
 
     if (!isValid) {
-      console.warn(
-        `[Midtrans Webhook] Invalid signature key for order: ${orderId}`,
-      );
+      logger.warn("webhook.midtrans.invalid_signature", {
+        requestId: c.get("requestId"),
+        orderId,
+      });
       return c.json(
         { status: "error", message: "Signature verification failed" },
         400 as const,
@@ -55,9 +57,10 @@ export const midtransWebhookHandler: RouteHandler<
     });
 
     if (!escrow) {
-      console.error(
-        `[Midtrans Webhook] Escrow not found for order: ${orderId}`,
-      );
+      logger.error("webhook.midtrans.escrow_not_found", {
+        requestId: c.get("requestId"),
+        orderId,
+      });
       return c.json(
         { status: "error", message: "Escrow not found" },
         404 as const,
@@ -151,9 +154,11 @@ export const midtransWebhookHandler: RouteHandler<
         where: eq(contracts.id, escrow.contractId),
       });
 
-      console.log(
-        `[Midtrans Webhook] Contract status for ${escrow.contractId}: ${contract?.status}`,
-      );
+      logger.info("webhook.midtrans.contract_checked", {
+        requestId: c.get("requestId"),
+        contractId: escrow.contractId,
+        status: contract?.status,
+      });
 
       // Contract must be in pending_payment to transition to active
       if (contract && contract.status === "pending_payment") {
@@ -164,13 +169,16 @@ export const midtransWebhookHandler: RouteHandler<
             updatedAt: new Date(),
           })
           .where(eq(contracts.id, contract.id));
-        console.log(
-          `[Midtrans Webhook] Contract ${contract.id} transitioned to active.`,
-        );
+        logger.info("webhook.midtrans.contract_activated", {
+          requestId: c.get("requestId"),
+          contractId: contract.id,
+        });
       } else if (contract) {
-        console.warn(
-          `[Midtrans Webhook] Contract ${contract.id} has unexpected status: ${contract.status}. Expected pending_payment. No status change.`,
-        );
+        logger.warn("webhook.midtrans.unexpected_contract_status", {
+          requestId: c.get("requestId"),
+          contractId: contract.id,
+          status: contract.status,
+        });
       }
     }
 
@@ -182,7 +190,10 @@ export const midtransWebhookHandler: RouteHandler<
       200 as const,
     );
   } catch (err) {
-    console.error("[midtransWebhookHandler] ERROR:", err);
+    logger.error("webhook.midtrans.failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json(
       { status: "error", message: "Internal Server Error" },
       500 as const,

@@ -1,8 +1,9 @@
 import type { RouteHandler } from "@hono/zod-openapi";
-import type { AppEnv } from "../../factory";
-import { getAuth } from "../../auth";
+import type { AppEnv } from "@/factory";
+import { getDb } from "@/db";
+import { UnauthorizedError } from "@/lib/errors";
+import { logger } from "@/lib/logger";
 import { ContractsService } from "./contracts.service";
-import { getDb } from "../../db";
 import {
   generateContractRoute,
   getContractRoute,
@@ -51,18 +52,8 @@ export const generateContractHandler: RouteHandler<
   typeof generateContractRoute,
   AppEnv
 > = async (c) => {
-  const auth = getAuth(c.env);
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-
-  if (!session?.user) {
-    return c.json({ message: "Unauthorized" }, 401);
-  }
-
-  // @ts-ignore - session.user.role is added in auth config
-  const role = (session.user.role as string) || "tenant";
-  if (role !== "landlord") {
-    return c.json({ message: "Only landlords can generate contracts" }, 403);
-  }
+  const user = c.get("user");
+  if (!user) throw new UnauthorizedError();
 
   try {
     const { bookingId } = c.req.valid("json");
@@ -87,23 +78,13 @@ export const getMyContractsHandler: RouteHandler<
   typeof getMyContractsRoute,
   AppEnv
 > = async (c) => {
-  const auth = getAuth(c.env);
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-
-  if (!session?.user) {
-    return c.json({ message: "Unauthorized" }, 401);
-  }
-
-  // @ts-ignore
-  const role = (session.user.role as string) || "tenant";
+  const user = c.get("user");
+  if (!user) throw new UnauthorizedError();
 
   try {
     const db = getDb(c.env);
     const contractsService = new ContractsService(db);
-    const contracts = await contractsService.getMyContracts(
-      session.user.id,
-      role,
-    );
+    const contracts = await contractsService.getMyContracts(user.id, user.role);
 
     return c.json(
       {
@@ -113,7 +94,10 @@ export const getMyContractsHandler: RouteHandler<
       200,
     );
   } catch (error) {
-    console.error("Get my contracts error:", error);
+    logger.error("contracts.get_my_failed", {
+      requestId: c.get("requestId"),
+      error,
+    });
     return c.json({ message: "Internal Server Error" }, 500);
   }
 };
@@ -122,12 +106,8 @@ export const getContractHandler: RouteHandler<
   typeof getContractRoute,
   AppEnv
 > = async (c) => {
-  const auth = getAuth(c.env);
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-
-  if (!session?.user) {
-    return c.json({ message: "Unauthorized" }, 401);
-  }
+  const user = c.get("user");
+  if (!user) throw new UnauthorizedError();
 
   const { id } = c.req.valid("param");
   try {
@@ -139,10 +119,7 @@ export const getContractHandler: RouteHandler<
       return c.json({ message: "Contract not found" }, 404);
     }
 
-    if (
-      contract.tenantId !== session.user.id &&
-      contract.landlordId !== session.user.id
-    ) {
+    if (contract.tenantId !== user.id && contract.landlordId !== user.id) {
       return c.json({ message: "Forbidden" }, 403);
     }
 
@@ -162,15 +139,9 @@ export const signContractHandler: RouteHandler<
   typeof signContractRoute,
   AppEnv
 > = async (c) => {
-  const auth = getAuth(c.env);
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  const user = c.get("user");
+  if (!user) throw new UnauthorizedError();
 
-  if (!session?.user) {
-    return c.json({ message: "Unauthorized" }, 401);
-  }
-
-  // @ts-ignore
-  const role = (session.user.role as string) || "tenant";
   const { id } = c.req.valid("param");
 
   try {
@@ -179,8 +150,8 @@ export const signContractHandler: RouteHandler<
 
     const contract = await contractsService.signContract(
       id,
-      session.user.id,
-      role,
+      user.id,
+      user.role,
     );
     return c.json(
       { message: "Contract signed", data: formatContractDates(contract) },
@@ -202,12 +173,8 @@ export const getFairnessHandler: RouteHandler<
   typeof getFairnessRoute,
   AppEnv
 > = async (c) => {
-  const auth = getAuth(c.env);
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-
-  if (!session?.user) {
-    return c.json({ message: "Unauthorized" }, 401);
-  }
+  const user = c.get("user");
+  if (!user) throw new UnauthorizedError();
 
   const { id } = c.req.valid("param");
   try {
@@ -219,10 +186,7 @@ export const getFairnessHandler: RouteHandler<
       return c.json({ message: "Contract not found" }, 404);
     }
 
-    if (
-      contract.tenantId !== session.user.id &&
-      contract.landlordId !== session.user.id
-    ) {
+    if (contract.tenantId !== user.id && contract.landlordId !== user.id) {
       return c.json({ message: "Forbidden" }, 403);
     }
 
