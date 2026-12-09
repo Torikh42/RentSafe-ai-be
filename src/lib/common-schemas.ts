@@ -14,3 +14,16 @@ export const errorResponseSchema = z.object({
 });
 
 export type ErrorResponse = z.infer<typeof errorResponseSchema>;
+
+export const errorJsonContent = {
+  "application/json": { schema: errorResponseSchema },
+} as const;
+
+export const standardErrorResponses = {
+  400: { description: "Bad Request", content: errorJsonContent },
+  401: { description: "Unauthorized", content: errorJsonContent },
+  403: { description: "Forbidden", content: errorJsonContent },
+  404: { description: "Not Found", content: errorJsonContent },
+  409: { description: "Conflict", content: errorJsonContent },
+  500: { description: "Internal Server Error", content: errorJsonContent },
+} as const;

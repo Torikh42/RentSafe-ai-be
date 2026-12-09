@@ -1,4 +1,4 @@
 {
   "printWidth": 80,
-  "ignorePatterns": []
+  "ignorePatterns": ["openapi.json"]
 }

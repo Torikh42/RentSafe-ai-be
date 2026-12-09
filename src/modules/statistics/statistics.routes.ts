@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { errorResponseSchema } from "../../lib/common-schemas";
 
 export const getStatisticsRoute = createRoute({
+  operationId: "getStatistics",
   method: "get",
   path: "/",
   tags: ["Statistics"],

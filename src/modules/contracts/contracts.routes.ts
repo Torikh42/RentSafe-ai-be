@@ -11,6 +11,7 @@ const paramIdSchema = z.object({
 });
 
 export const generateContractRoute = createRoute({
+  operationId: "generateContract",
   method: "post",
   path: "/generate",
   tags: ["Contracts"],
@@ -48,6 +49,7 @@ export const generateContractRoute = createRoute({
 });
 
 export const getMyContractsRoute = createRoute({
+  operationId: "listMyContracts",
   method: "get",
   path: "/my",
   tags: ["Contracts"],
@@ -75,6 +77,7 @@ export const getMyContractsRoute = createRoute({
 });
 
 export const getContractRoute = createRoute({
+  operationId: "getContractDetail",
   method: "get",
   path: "/{id}",
   tags: ["Contracts"],
@@ -104,6 +107,7 @@ export const getContractRoute = createRoute({
 });
 
 export const signContractRoute = createRoute({
+  operationId: "signContract",
   method: "post",
   path: "/{id}/sign",
   tags: ["Contracts"],
@@ -137,6 +141,7 @@ export const signContractRoute = createRoute({
 });
 
 export const getFairnessRoute = createRoute({
+  operationId: "getContractFairness",
   method: "get",
   path: "/{id}/fairness",
   tags: ["Contracts"],

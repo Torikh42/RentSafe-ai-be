@@ -1,6 +1,8 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { errorJsonContent } from "@/lib/common-schemas";
 
 export const midtransWebhookRoute = createRoute({
+  operationId: "handleMidtransWebhook",
   method: "post",
   path: "/midtrans",
   summary: "Midtrans Payment Webhook Notification",
@@ -27,7 +29,11 @@ export const midtransWebhookRoute = createRoute({
         },
       },
     },
-    400: { description: "Bad Request / Verification Failed" },
-    500: { description: "Internal Server Error" },
+    400: {
+      description: "Bad Request / Verification Failed",
+      content: errorJsonContent,
+    },
+    404: { description: "Not Found", content: errorJsonContent },
+    500: { description: "Internal Server Error", content: errorJsonContent },
   },
 });

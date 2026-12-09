@@ -45,7 +45,7 @@ export const analyzeInspectionHandler: RouteHandler<
   );
 
   if (!inspection) {
-    return c.json({ error: "Failed to retrieve saved inspection" }, 500);
+    throw new Error("Failed to retrieve saved inspection");
   }
   return c.json(inspection, 201);
 };

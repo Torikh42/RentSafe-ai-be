@@ -43,6 +43,4 @@ drizzle/meta/
 # Misc
 .vercel
 
-openapi.json
-
 .wrangler
