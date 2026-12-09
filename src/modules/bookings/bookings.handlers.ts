@@ -1,12 +1,7 @@
 import type { RouteHandler } from "@hono/zod-openapi";
+import { getDb } from "@/db";
 import type { AppEnv } from "@/factory";
 import { UnauthorizedError } from "@/lib/errors";
-import { logger } from "@/lib/logger";
-import {
-  createBooking,
-  getMyBookings,
-  updateBookingStatus,
-} from "./bookings.service";
 import {
   acceptBookingRoute,
   cancelBookingRoute,
@@ -14,6 +9,14 @@ import {
   getMyBookingsRoute,
   rejectBookingRoute,
 } from "./bookings.routes";
+import {
+  createBooking,
+  getMyBookings,
+  updateBookingStatus,
+} from "./bookings.service";
+
+const toISO = (val: string | Date) =>
+  val instanceof Date ? val.toISOString() : val;
 
 const formatBookingDates = <
   T extends {
@@ -26,22 +29,10 @@ const formatBookingDates = <
   booking: T,
 ) => ({
   ...booking,
-  startDate:
-    booking.startDate instanceof Date
-      ? booking.startDate.toISOString()
-      : (booking.startDate as string),
-  endDate:
-    booking.endDate instanceof Date
-      ? booking.endDate.toISOString()
-      : (booking.endDate as string),
-  createdAt:
-    booking.createdAt instanceof Date
-      ? booking.createdAt.toISOString()
-      : (booking.createdAt as string),
-  updatedAt:
-    booking.updatedAt instanceof Date
-      ? booking.updatedAt.toISOString()
-      : (booking.updatedAt as string),
+  startDate: toISO(booking.startDate),
+  endDate: toISO(booking.endDate),
+  createdAt: toISO(booking.createdAt),
+  updatedAt: toISO(booking.updatedAt),
 });
 
 export const createBookingHandler: RouteHandler<
@@ -51,26 +42,19 @@ export const createBookingHandler: RouteHandler<
   const user = c.get("user");
   if (!user) throw new UnauthorizedError();
 
-  try {
-    const { propertyId, startDate, endDate } = c.req.valid("json");
-    const booking = await createBooking(
-      c.env,
-      user.id,
-      propertyId,
-      startDate,
-      endDate,
-    );
+  const { propertyId, startDate, endDate } = c.req.valid("json");
+  const booking = await createBooking(
+    getDb(c.env),
+    user.id,
+    propertyId,
+    startDate,
+    endDate,
+  );
 
-    return c.json(
-      { message: "Booking created", data: formatBookingDates(booking) },
-      201,
-    );
-  } catch (error) {
-    return c.json(
-      { message: error instanceof Error ? error.message : "Bad Request" },
-      400,
-    );
-  }
+  return c.json(
+    { message: "Booking created", data: formatBookingDates(booking) },
+    201,
+  );
 };
 
 export const getMyBookingsHandler: RouteHandler<
@@ -80,20 +64,11 @@ export const getMyBookingsHandler: RouteHandler<
   const user = c.get("user");
   if (!user) throw new UnauthorizedError();
 
-  try {
-    const bookings = await getMyBookings(c.env, user.id, user.role);
-    const formattedBookings = bookings.map(formatBookingDates);
-    return c.json(
-      { message: "List of user bookings", data: formattedBookings },
-      200,
-    );
-  } catch (error) {
-    logger.error("bookings.get_my_failed", {
-      requestId: c.get("requestId"),
-      error,
-    });
-    return c.json({ message: "Internal Server Error" }, 500);
-  }
+  const list = await getMyBookings(getDb(c.env), user.id, user.role);
+  return c.json(
+    { message: "List of user bookings", data: list.map(formatBookingDates) },
+    200,
+  );
 };
 
 export const acceptBookingHandler: RouteHandler<
@@ -104,29 +79,17 @@ export const acceptBookingHandler: RouteHandler<
   if (!user) throw new UnauthorizedError();
 
   const { id } = c.req.valid("param");
-
-  try {
-    const booking = await updateBookingStatus(
-      c.env,
-      user.id,
-      user.role,
-      id,
-      "accept",
-    );
-    return c.json(
-      { message: "Booking accepted", data: formatBookingDates(booking) },
-      200,
-    );
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : "Error";
-    if (msg.includes("Unauthorized") || msg.includes("Only landlords")) {
-      return c.json({ message: msg }, 403);
-    }
-    if (msg.includes("not found")) {
-      return c.json({ message: msg }, 404);
-    }
-    return c.json({ message: msg }, 400);
-  }
+  const booking = await updateBookingStatus(
+    getDb(c.env),
+    user.id,
+    user.role,
+    id,
+    "accept",
+  );
+  return c.json(
+    { message: "Booking accepted", data: formatBookingDates(booking) },
+    200,
+  );
 };
 
 export const rejectBookingHandler: RouteHandler<
@@ -137,29 +100,17 @@ export const rejectBookingHandler: RouteHandler<
   if (!user) throw new UnauthorizedError();
 
   const { id } = c.req.valid("param");
-
-  try {
-    const booking = await updateBookingStatus(
-      c.env,
-      user.id,
-      user.role,
-      id,
-      "reject",
-    );
-    return c.json(
-      { message: "Booking rejected", data: formatBookingDates(booking) },
-      200,
-    );
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : "Error";
-    if (msg.includes("Unauthorized") || msg.includes("Only landlords")) {
-      return c.json({ message: msg }, 403);
-    }
-    if (msg.includes("not found")) {
-      return c.json({ message: msg }, 404);
-    }
-    return c.json({ message: msg }, 400);
-  }
+  const booking = await updateBookingStatus(
+    getDb(c.env),
+    user.id,
+    user.role,
+    id,
+    "reject",
+  );
+  return c.json(
+    { message: "Booking rejected", data: formatBookingDates(booking) },
+    200,
+  );
 };
 
 export const cancelBookingHandler: RouteHandler<
@@ -170,27 +121,15 @@ export const cancelBookingHandler: RouteHandler<
   if (!user) throw new UnauthorizedError();
 
   const { id } = c.req.valid("param");
-
-  try {
-    const booking = await updateBookingStatus(
-      c.env,
-      user.id,
-      user.role,
-      id,
-      "cancel",
-    );
-    return c.json(
-      { message: "Booking cancelled", data: formatBookingDates(booking) },
-      200,
-    );
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : "Error";
-    if (msg.includes("Unauthorized")) {
-      return c.json({ message: msg }, 403);
-    }
-    if (msg.includes("not found")) {
-      return c.json({ message: msg }, 404);
-    }
-    return c.json({ message: msg }, 400);
-  }
+  const booking = await updateBookingStatus(
+    getDb(c.env),
+    user.id,
+    user.role,
+    id,
+    "cancel",
+  );
+  return c.json(
+    { message: "Booking cancelled", data: formatBookingDates(booking) },
+    200,
+  );
 };

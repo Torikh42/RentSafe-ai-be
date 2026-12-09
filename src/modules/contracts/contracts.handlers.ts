@@ -1,18 +1,16 @@
 import type { RouteHandler } from "@hono/zod-openapi";
-import type { AppEnv } from "@/factory";
 import { getDb } from "@/db";
+import type { AppEnv } from "@/factory";
 import { UnauthorizedError } from "@/lib/errors";
-import { logger } from "@/lib/logger";
-import { ContractsService } from "./contracts.service";
 import {
   generateContractRoute,
   getContractRoute,
-  signContractRoute,
   getFairnessRoute,
   getMyContractsRoute,
+  signContractRoute,
 } from "./contracts.routes";
-
 import type { contractSchema } from "./contracts.schema";
+import { ContractsService } from "./contracts.service";
 
 type ContractData = Omit<
   ReturnType<(typeof contractSchema)["parse"]>,
@@ -55,23 +53,16 @@ export const generateContractHandler: RouteHandler<
   const user = c.get("user");
   if (!user) throw new UnauthorizedError();
 
-  try {
-    const { bookingId } = c.req.valid("json");
-    const db = getDb(c.env);
-    const contractsService = new ContractsService(db);
-
-    const contract = await contractsService.generateContract(bookingId, c.env);
-    return c.json(
-      { message: "Contract generated", data: formatContractDates(contract) },
-      201,
-    );
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : "Error";
-    if (msg.includes("not found")) {
-      return c.json({ message: msg }, 404);
-    }
-    return c.json({ message: msg }, 400);
-  }
+  const { bookingId } = c.req.valid("json");
+  const service = new ContractsService(getDb(c.env));
+  const contract = await service.generateContract(
+    bookingId,
+    c.env.GOOGLE_GENERATIVE_AI_API_KEY,
+  );
+  return c.json(
+    { message: "Contract generated", data: formatContractDates(contract) },
+    201,
+  );
 };
 
 export const getMyContractsHandler: RouteHandler<
@@ -81,25 +72,13 @@ export const getMyContractsHandler: RouteHandler<
   const user = c.get("user");
   if (!user) throw new UnauthorizedError();
 
-  try {
-    const db = getDb(c.env);
-    const contractsService = new ContractsService(db);
-    const contracts = await contractsService.getMyContracts(user.id, user.role);
+  const service = new ContractsService(getDb(c.env));
+  const list = await service.getMyContracts(user.id, user.role);
 
-    return c.json(
-      {
-        message: "List of user contracts",
-        data: contracts.map(formatContractDates),
-      },
-      200,
-    );
-  } catch (error) {
-    logger.error("contracts.get_my_failed", {
-      requestId: c.get("requestId"),
-      error,
-    });
-    return c.json({ message: "Internal Server Error" }, 500);
-  }
+  return c.json(
+    { message: "List of user contracts", data: list.map(formatContractDates) },
+    200,
+  );
 };
 
 export const getContractHandler: RouteHandler<
@@ -110,29 +89,13 @@ export const getContractHandler: RouteHandler<
   if (!user) throw new UnauthorizedError();
 
   const { id } = c.req.valid("param");
-  try {
-    const db = getDb(c.env);
-    const contractsService = new ContractsService(db);
+  const service = new ContractsService(getDb(c.env));
+  const contract = await service.getContractDetailForUser(id, user.id);
 
-    const contract = await contractsService.getContractById(id);
-    if (!contract) {
-      return c.json({ message: "Contract not found" }, 404);
-    }
-
-    if (contract.tenantId !== user.id && contract.landlordId !== user.id) {
-      return c.json({ message: "Forbidden" }, 403);
-    }
-
-    return c.json(
-      { message: "Get contract detail", data: formatContractDates(contract) },
-      200,
-    );
-  } catch (error) {
-    return c.json(
-      { message: error instanceof Error ? error.message : "Error" },
-      500,
-    );
-  }
+  return c.json(
+    { message: "Get contract detail", data: formatContractDates(contract) },
+    200,
+  );
 };
 
 export const signContractHandler: RouteHandler<
@@ -143,30 +106,13 @@ export const signContractHandler: RouteHandler<
   if (!user) throw new UnauthorizedError();
 
   const { id } = c.req.valid("param");
+  const service = new ContractsService(getDb(c.env));
+  const contract = await service.signContract(id, user.id, user.role);
 
-  try {
-    const db = getDb(c.env);
-    const contractsService = new ContractsService(db);
-
-    const contract = await contractsService.signContract(
-      id,
-      user.id,
-      user.role,
-    );
-    return c.json(
-      { message: "Contract signed", data: formatContractDates(contract) },
-      200,
-    );
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : "Error";
-    if (msg.includes("Unauthorized") || msg.includes("Forbidden")) {
-      return c.json({ message: msg }, 403);
-    }
-    if (msg.includes("not found")) {
-      return c.json({ message: msg }, 404);
-    }
-    return c.json({ message: msg }, 400);
-  }
+  return c.json(
+    { message: "Contract signed", data: formatContractDates(contract) },
+    200,
+  );
 };
 
 export const getFairnessHandler: RouteHandler<
@@ -177,34 +123,18 @@ export const getFairnessHandler: RouteHandler<
   if (!user) throw new UnauthorizedError();
 
   const { id } = c.req.valid("param");
-  try {
-    const db = getDb(c.env);
-    const contractsService = new ContractsService(db);
+  const service = new ContractsService(getDb(c.env));
+  const contract = await service.getContractDetailForUser(id, user.id);
 
-    const contract = await contractsService.getContractById(id);
-    if (!contract) {
-      return c.json({ message: "Contract not found" }, 404);
-    }
-
-    if (contract.tenantId !== user.id && contract.landlordId !== user.id) {
-      return c.json({ message: "Forbidden" }, 403);
-    }
-
-    const score = contract.fairnessScore || 50;
-    return c.json(
-      {
-        message: "Get fairness score",
-        data: {
-          score,
-          summary: `Kontrak ini memiliki nilai keadilan ${score}/100. Evaluasi AI menunjukkan kesepakatan berimbang sesuai ketentuan KUHPerdata.`,
-        },
+  const score = contract.fairnessScore || 50;
+  return c.json(
+    {
+      message: "Get fairness score",
+      data: {
+        score,
+        summary: `Kontrak ini memiliki nilai keadilan ${score}/100. Evaluasi AI menunjukkan kesepakatan berimbang sesuai ketentuan KUHPerdata.`,
       },
-      200,
-    );
-  } catch (error) {
-    return c.json(
-      { message: error instanceof Error ? error.message : "Error" },
-      500,
-    );
-  }
+    },
+    200,
+  );
 };
