@@ -6,6 +6,7 @@ import * as schema from "../db/schema";
 import { eq, and, desc, inArray } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { CloudinaryService } from "./cloudinary.service";
+import { GEMINI_MODELS } from "./ai-models";
 
 // Define the schema for the AI response
 const AiAnalysisResultSchema = z.object({
@@ -61,12 +62,7 @@ export class InspectionsService {
     const uint8Array = new Uint8Array(imageBuffer);
 
     // Order of preference for models (Waterfall fallback)
-    const models = [
-      "gemini-3.1-flash-lite",
-      "gemini-3-flash",
-      "gemini-2.5-flash",
-      "gemini-2.5-flash-lite",
-    ];
+    const models = GEMINI_MODELS;
 
     let lastError: unknown = null;
 
@@ -295,12 +291,7 @@ export class InspectionsService {
     Provide a summary, a list of new damages, and calculate the total estimated repair cost for the NEW damages only.
     `;
 
-    const models = [
-      "gemini-3.1-flash-lite",
-      "gemini-3-flash",
-      "gemini-2.5-flash",
-      "gemini-2.5-flash-lite",
-    ];
+    const models = GEMINI_MODELS;
 
     let comparisonReport = null;
     let lastError: unknown = null;

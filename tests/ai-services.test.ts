@@ -44,7 +44,7 @@ describe("AI SDK v7 Services Seam", () => {
     const attemptedModels: string[] = [];
     modelBehavior = (modelId) => {
       attemptedModels.push(modelId);
-      if (modelId === "gemini-3.1-flash-lite") {
+      if (modelId === "gemini-3.8-flash") {
         return new MockLanguageModelV4({
           modelId,
           doGenerate: async () => {
@@ -69,10 +69,7 @@ describe("AI SDK v7 Services Seam", () => {
     );
 
     expect(contract).toBe("SURAT PERJANJIAN SEWA MENYEWA");
-    expect(attemptedModels).toEqual([
-      "gemini-3.1-flash-lite",
-      "gemini-3-flash",
-    ]);
+    expect(attemptedModels).toEqual(["gemini-3.8-flash", "gemini-3.6-flash"]);
   });
 
   it("analyzes contract fairness via generateText + Output.object", async () => {
