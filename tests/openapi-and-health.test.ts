@@ -73,7 +73,16 @@ describe("HTTP App Seam (app.fetch)", () => {
       mockEnv,
     );
     expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ message: "Route not found", data: [] });
+    const body = (await res.json()) as {
+      success: boolean;
+      code: string;
+      message: string;
+      requestId?: string;
+    };
+    expect(body.success).toBe(false);
+    expect(body.code).toBe("ROUTE_NOT_FOUND");
+    expect(body.message).toBe("The requested resource does not exist.");
+    expect(body.requestId).toBeDefined();
   });
 
   it("disables /test-login when NODE_ENV is production", async () => {
