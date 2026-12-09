@@ -10,6 +10,7 @@ import {
   inspections,
 } from "@/db/schema";
 import type { AppEnv } from "@/factory";
+import { logger } from "@/lib/logger";
 import {
   DisputeAIService,
   clampVerdictAmounts,
@@ -152,7 +153,10 @@ export const mediateDisputeHandler: RouteHandler<
       200 as const,
     );
   } catch (err) {
-    console.error("[mediateDisputeHandler] ERROR:", err);
+    logger.error("disputes.mediate_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error" }, 500 as const);
   }
 };
@@ -230,7 +234,10 @@ export const acceptVerdictHandler: RouteHandler<
     if (err instanceof SettlementError) {
       return c.json({ message: err.message }, err.status);
     }
-    console.error("[acceptVerdictHandler] ERROR:", err);
+    logger.error("disputes.accept_verdict_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error" }, 500 as const);
   }
 };
@@ -283,7 +290,10 @@ export const rejectVerdictHandler: RouteHandler<
       200 as const,
     );
   } catch (err) {
-    console.error("[rejectVerdictHandler] ERROR:", err);
+    logger.error("disputes.reject_verdict_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error" }, 500 as const);
   }
 };
@@ -368,7 +378,10 @@ export const adminResolveDisputeHandler: RouteHandler<
     if (err instanceof SettlementError) {
       return c.json({ message: err.message }, err.status);
     }
-    console.error("[adminResolveDisputeHandler] ERROR:", err);
+    logger.error("disputes.admin_resolve_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error" }, 500 as const);
   }
 };

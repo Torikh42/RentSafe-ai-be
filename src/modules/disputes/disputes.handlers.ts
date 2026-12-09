@@ -12,6 +12,7 @@ import {
   inspections,
 } from "@/db/schema";
 import type { AppEnv } from "@/factory";
+import { logger } from "@/lib/logger";
 import { CloudinaryService } from "@/services/cloudinary.service";
 import {
   isDisputeParticipant,
@@ -124,7 +125,10 @@ export const openDisputeHandler: RouteHandler<
       201 as const,
     );
   } catch (err) {
-    console.error("[openDisputeHandler] ERROR:", err);
+    logger.error("disputes.open_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error" }, 500 as const);
   }
 };
@@ -170,7 +174,10 @@ export const listMyDisputesHandler: RouteHandler<
       200 as const,
     );
   } catch (err) {
-    console.error("[listMyDisputesHandler] ERROR:", err);
+    logger.error("disputes.list_my_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error" }, 500 as const);
   }
 };
@@ -240,7 +247,10 @@ export const getDisputeDetailHandler: RouteHandler<
       200 as const,
     );
   } catch (err) {
-    console.error("[getDisputeDetailHandler] ERROR:", err);
+    logger.error("disputes.get_detail_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error" }, 500 as const);
   }
 };
@@ -286,7 +296,10 @@ export const postDisputeMessageHandler: RouteHandler<
       201 as const,
     );
   } catch (err) {
-    console.error("[postDisputeMessageHandler] ERROR:", err);
+    logger.error("disputes.post_message_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error" }, 500 as const);
   }
 };
@@ -356,7 +369,10 @@ export const uploadDisputeEvidenceHandler: RouteHandler<
       201 as const,
     );
   } catch (err) {
-    console.error("[uploadDisputeEvidenceHandler] ERROR:", err);
+    logger.error("disputes.upload_evidence_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error" }, 500 as const);
   }
 };

@@ -7,10 +7,11 @@ import type {
   deletePropertyRoute,
 } from "../routes/landlord.routes";
 import { PropertiesService } from "../properties.service";
-import { getAuth } from "../../../auth";
-import { getDb } from "../../../db";
-import { properties } from "../../../db/schema";
+import { getDb } from "@/db";
+import { properties } from "@/db/schema";
 import type { InferSelectModel } from "drizzle-orm";
+import { UnauthorizedError } from "@/lib/errors";
+import { logger } from "@/lib/logger";
 import { CloudinaryService } from "../../../services/cloudinary.service";
 
 type Property = InferSelectModel<typeof properties>;
@@ -19,17 +20,8 @@ export const createPropertyHandler: RouteHandler<
   typeof createPropertyRoute,
   AppEnv
 > = async (c) => {
-  const auth = getAuth(c.env);
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-
-  if (!session?.user) {
-    return c.json({ message: "Unauthorized" }, 401 as const);
-  }
-
-  // Check role
-  if (session.user.role !== "landlord") {
-    return c.json({ message: "Forbidden" }, 403 as const);
-  }
+  const user = c.get("user");
+  if (!user) throw new UnauthorizedError();
 
   const data = c.req.valid("form");
   const db = getDb(c.env);
@@ -61,7 +53,7 @@ export const createPropertyHandler: RouteHandler<
 
   const { image: _image, images: _images, ...propertyData } = data;
   const propertiesService = new PropertiesService(db);
-  const property = await propertiesService.createProperty(session.user.id, {
+  const property = await propertiesService.createProperty(user.id, {
     ...propertyData,
     image: imageUrl || (imageUrls.length > 0 ? imageUrls[0] : undefined),
     images: imageUrls.length > 0 ? imageUrls : undefined,
@@ -78,20 +70,12 @@ export const getMyPropertiesHandler: RouteHandler<
   AppEnv
 > = async (c) => {
   try {
-    const auth = getAuth(c.env);
-    const session = await auth.api.getSession({ headers: c.req.raw.headers });
-
-    if (!session?.user) {
-      return c.json({ message: "Unauthorized", data: [] }, 401 as const);
-    }
-
-    if (session.user.role !== "landlord") {
-      return c.json({ message: "Forbidden", data: [] }, 403 as const);
-    }
+    const user = c.get("user");
+    if (!user) throw new UnauthorizedError();
 
     const db = getDb(c.env);
     const properties = await db.query.properties.findMany({
-      where: (p, { eq }) => eq(p.landlordId, session.user.id),
+      where: (p, { eq }) => eq(p.landlordId, user.id),
       orderBy: (p, { desc }) => [desc(p.createdAt)],
     });
 
@@ -105,7 +89,11 @@ export const getMyPropertiesHandler: RouteHandler<
 
     return c.json({ message: "Success", data: serialized }, 200 as const);
   } catch (err) {
-    console.error("[getMyPropertiesHandler] ERROR:", err);
+    if (err instanceof UnauthorizedError) throw err;
+    logger.error("properties.get_my_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error", data: [] }, 500 as const);
   }
 };
@@ -114,16 +102,8 @@ export const updatePropertyHandler: RouteHandler<
   typeof updatePropertyRoute,
   AppEnv
 > = async (c) => {
-  const auth = getAuth(c.env);
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-
-  if (!session?.user) {
-    return c.json({ message: "Unauthorized" }, 401 as const);
-  }
-
-  if (session.user.role !== "landlord") {
-    return c.json({ message: "Forbidden" }, 403 as const);
-  }
+  const user = c.get("user");
+  if (!user) throw new UnauthorizedError();
 
   const { id } = c.req.valid("param");
   const data = c.req.valid("form");
@@ -167,7 +147,7 @@ export const updatePropertyHandler: RouteHandler<
 
   const property = await propertiesService.updateProperty(
     id,
-    session.user.id,
+    user.id,
     updatePayload,
   );
 
@@ -188,22 +168,14 @@ export const deletePropertyHandler: RouteHandler<
   typeof deletePropertyRoute,
   AppEnv
 > = async (c) => {
-  const auth = getAuth(c.env);
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-
-  if (!session?.user) {
-    return c.json({ message: "Unauthorized" }, 401 as const);
-  }
-
-  if (session.user.role !== "landlord") {
-    return c.json({ message: "Forbidden" }, 403 as const);
-  }
+  const user = c.get("user");
+  if (!user) throw new UnauthorizedError();
 
   const { id } = c.req.valid("param");
   const db = getDb(c.env);
   const propertiesService = new PropertiesService(db);
 
-  await propertiesService.deleteProperty(id, session.user.id);
+  await propertiesService.deleteProperty(id, user.id);
 
   return c.json({ message: "Property deleted successfully" }, 200 as const);
 };

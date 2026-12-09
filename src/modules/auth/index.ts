@@ -1,14 +1,11 @@
-import { createRouter } from "../../factory";
-import { getAuth } from "../../auth";
+import { getAuth } from "@/auth";
+import { createRouter } from "@/factory";
+import { logger } from "@/lib/logger";
 
 const router = createRouter();
 
 router.on(["POST", "GET"], "/*", async (c) => {
-  console.log("=== AUTH REQUEST START ===");
-  console.log("Method:", c.req.method);
-  console.log("Path:", c.req.path);
-  console.log("Origin:", c.req.header("Origin"));
-
+  const requestId = c.get("requestId");
   const frontendUrls = c.env.FRONTEND_URLS;
   const allowedOrigins = Array.isArray(frontendUrls)
     ? frontendUrls
@@ -23,9 +20,12 @@ router.on(["POST", "GET"], "/*", async (c) => {
   }
 
   try {
-    console.log("Calling Better Auth handler...");
+    logger.info("auth.request", {
+      requestId,
+      method: c.req.method,
+      path: c.req.path,
+    });
     const authResponse = await getAuth(c.env).handler(c.req.raw);
-    console.log("Better Auth response status:", authResponse.status);
 
     const newHeaders = new Headers(authResponse.headers);
     Object.entries(corsHeaders).forEach(([key, value]) => {
@@ -34,33 +34,30 @@ router.on(["POST", "GET"], "/*", async (c) => {
       }
     });
 
-    console.log("=== AUTH REQUEST SUCCESS ===");
     return new Response(authResponse.body, {
       status: authResponse.status,
       statusText: authResponse.statusText,
       headers: newHeaders,
     });
   } catch (error: unknown) {
-    console.error("=== AUTH REQUEST ERROR ===");
-    console.error("[BetterAuth Error]:", error);
+    logger.error("auth.handler_failed", { requestId, error });
 
     const errorMessage =
       error instanceof Error ? error.message : "Unknown error";
     const errorStack = error instanceof Error ? error.stack : undefined;
 
-    // Log additional error details for database connection debugging
-    if (error && typeof error === "object" && "cause" in error) {
-      console.error("Error cause:", (error as { cause: unknown }).cause);
-    }
-
-    console.error("Error message:", errorMessage);
-    console.error("Error stack:", errorStack);
-
     return c.json(
       {
-        error: "Better Auth Internal Error",
-        message: c.env.NODE_ENV === "development" ? errorMessage : undefined,
-        stack: c.env.NODE_ENV === "development" ? errorStack : undefined,
+        success: false as const,
+        code: "AUTH_ERROR",
+        message:
+          c.env.NODE_ENV === "development"
+            ? errorMessage
+            : "Authentication service error",
+        ...(requestId ? { requestId } : {}),
+        ...(c.env.NODE_ENV === "development" && errorStack
+          ? { stack: errorStack }
+          : {}),
       },
       500,
       corsHeaders,
@@ -68,4 +65,4 @@ router.on(["POST", "GET"], "/*", async (c) => {
   }
 });
 
-export { router as authRouter };
+export const authRouter = router;

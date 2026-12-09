@@ -1,42 +1,46 @@
-import { createRouter } from "../../factory";
-
-// Routes
+import { createRouter } from "@/factory";
+import { authMiddleware, requireRole } from "@/middleware/auth";
 import {
-  listPropertiesRoute,
-  getPropertyDetailRoute,
-  searchPropertiesRoute,
-} from "./routes/public.routes";
+  createPropertyHandler,
+  deletePropertyHandler,
+  getMyPropertiesHandler,
+  updatePropertyHandler,
+} from "./handlers/landlord.handler";
 import {
-  createPropertyRoute,
-  getMyPropertiesRoute,
-  updatePropertyRoute,
-  deletePropertyRoute,
-} from "./routes/landlord.routes";
-
-// Handlers
-import {
-  listPropertiesHandler,
   getPropertyDetailHandler,
+  listPropertiesHandler,
   searchPropertiesHandler,
 } from "./handlers/public.handler";
 import {
-  createPropertyHandler,
-  getMyPropertiesHandler,
-  updatePropertyHandler,
-  deletePropertyHandler,
-} from "./handlers/landlord.handler";
+  createPropertyRoute,
+  deletePropertyRoute,
+  getMyPropertiesRoute,
+  updatePropertyRoute,
+} from "./routes/landlord.routes";
+import {
+  getPropertyDetailRoute,
+  listPropertiesRoute,
+  searchPropertiesRoute,
+} from "./routes/public.routes";
 
 const propertiesRouter = createRouter();
 
-// ============= PUBLIC ROUTES (No Auth) =============
+// Public routes
 propertiesRouter.openapi(listPropertiesRoute, listPropertiesHandler);
 propertiesRouter.openapi(searchPropertiesRoute, searchPropertiesHandler);
 
-// ============= PROTECTED ROUTES (Auth Required) =============
+// Protected landlord routes
+propertiesRouter.post("/", authMiddleware, requireRole("landlord"));
+propertiesRouter.get("/me", authMiddleware, requireRole("landlord"));
+propertiesRouter.patch("/:id", authMiddleware, requireRole("landlord"));
+propertiesRouter.delete("/:id", authMiddleware, requireRole("landlord"));
+
 propertiesRouter.openapi(createPropertyRoute, createPropertyHandler);
 propertiesRouter.openapi(getMyPropertiesRoute, getMyPropertiesHandler);
 propertiesRouter.openapi(updatePropertyRoute, updatePropertyHandler);
 propertiesRouter.openapi(deletePropertyRoute, deletePropertyHandler);
+
+// Public detail route registered after /my so "my" is never matched as :id
 propertiesRouter.openapi(getPropertyDetailRoute, getPropertyDetailHandler);
 
 export default propertiesRouter;

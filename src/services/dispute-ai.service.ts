@@ -1,6 +1,7 @@
 import { generateText, Output } from "ai";
 import { createGoogle } from "@ai-sdk/google";
 import { z } from "zod";
+import { logger } from "@/lib/logger";
 import { GEMINI_MODELS } from "./ai-models";
 
 const VerdictSchema = z.object({
@@ -103,10 +104,7 @@ export class DisputeAIService {
           confidenceScore,
         };
       } catch (error) {
-        console.warn(
-          `Dispute verdict generation with ${modelId} failed, trying fallback...`,
-          error,
-        );
+        logger.warn("ai.dispute_verdict_fallback", { modelId, error });
         lastError = error;
       }
     }

@@ -1,3 +1,5 @@
+import { logger } from "@/lib/logger";
+
 export interface CreateTransactionParams {
   orderId: string;
   grossAmount: number;
@@ -65,7 +67,10 @@ export async function createSnapTransaction(
 
   if (!response.ok) {
     const errorData = await response.text();
-    console.error("Midtrans API Error:", errorData);
+    logger.error("midtrans.create_transaction_failed", {
+      status: response.status,
+      detail: errorData,
+    });
     throw new MidtransError(
       `Gagal membuat transaksi Midtrans: ${response.statusText}`,
     );

@@ -1,20 +1,26 @@
-import { createRouter } from "../../factory";
-import {
-  generateContractRoute,
-  getContractRoute,
-  signContractRoute,
-  getFairnessRoute,
-  getMyContractsRoute,
-} from "./contracts.routes";
+import { createRouter } from "@/factory";
+import { authMiddleware, requireRole } from "@/middleware/auth";
 import {
   generateContractHandler,
   getContractHandler,
-  signContractHandler,
   getFairnessHandler,
   getMyContractsHandler,
+  signContractHandler,
 } from "./contracts.handlers";
+import {
+  generateContractRoute,
+  getContractRoute,
+  getFairnessRoute,
+  getMyContractsRoute,
+  signContractRoute,
+} from "./contracts.routes";
 
-const contractsRouter = createRouter()
+const contractsRouter = createRouter();
+
+contractsRouter.use("*", authMiddleware);
+contractsRouter.post("/generate", requireRole("landlord"));
+
+contractsRouter
   .openapi(generateContractRoute, generateContractHandler)
   .openapi(getMyContractsRoute, getMyContractsHandler)
   .openapi(getContractRoute, getContractHandler)

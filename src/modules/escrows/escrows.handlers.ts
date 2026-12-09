@@ -10,7 +10,8 @@ import {
   initiatePaymentRoute,
   getEscrowByIdRoute,
 } from "./escrows.routes";
-import { getAuth } from "@/auth";
+import { UnauthorizedError } from "@/lib/errors";
+import { logger } from "@/lib/logger";
 
 export const initiatePaymentHandler: RouteHandler<
   typeof initiatePaymentRoute,
@@ -18,12 +19,9 @@ export const initiatePaymentHandler: RouteHandler<
 > = async (c) => {
   try {
     const { contractId } = c.req.valid("param");
-    const auth = getAuth(c.env);
-    const session = await auth.api.getSession({ headers: c.req.raw.headers });
-    const user = session?.user;
+    const user = c.get("user");
+    if (!user) throw new UnauthorizedError();
     const db = getDb(c.env);
-
-    if (!user) return c.json({ message: "Unauthorized" }, 401 as const);
 
     // Get contract with tenant info using query builder (since relations aren't defined in schema)
     const result = await db
@@ -128,7 +126,10 @@ export const initiatePaymentHandler: RouteHandler<
       200 as const,
     );
   } catch (err) {
-    console.error("[initiatePaymentHandler] ERROR:", err);
+    logger.error("escrows.initiate_payment_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error" }, 500 as const);
   }
 };
@@ -138,12 +139,9 @@ export const getMyEscrowsHandler: RouteHandler<
   AppEnv
 > = async (c) => {
   try {
-    const auth = getAuth(c.env);
-    const session = await auth.api.getSession({ headers: c.req.raw.headers });
-    const user = session?.user;
+    const user = c.get("user");
+    if (!user) throw new UnauthorizedError();
     const db = getDb(c.env);
-
-    if (!user) return c.json({ message: "Unauthorized" }, 401 as const);
 
     // Find all contracts related to user (tenant or landlord)
     const myContracts = await db.query.contracts.findMany({
@@ -179,7 +177,10 @@ export const getMyEscrowsHandler: RouteHandler<
 
     return c.json(serialized, 200 as const);
   } catch (err) {
-    console.error("[getMyEscrowsHandler] ERROR:", err);
+    logger.error("escrows.get_my_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error" }, 500 as const);
   }
 };
@@ -189,12 +190,9 @@ export const getEscrowByIdHandler: RouteHandler<
   AppEnv
 > = async (c) => {
   try {
-    const auth = getAuth(c.env);
-    const session = await auth.api.getSession({ headers: c.req.raw.headers });
-    const user = session?.user;
+    const user = c.get("user");
+    if (!user) throw new UnauthorizedError();
     const db = getDb(c.env);
-
-    if (!user) return c.json({ message: "Unauthorized" }, 401 as const);
 
     const { escrowId } = c.req.valid("param");
 
@@ -227,7 +225,10 @@ export const getEscrowByIdHandler: RouteHandler<
 
     return c.json(responseData, 200 as const);
   } catch (err) {
-    console.error("[getEscrowByIdHandler] ERROR:", err);
+    logger.error("escrows.get_by_id_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error" }, 500 as const);
   }
 };

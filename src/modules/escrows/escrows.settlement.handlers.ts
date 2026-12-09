@@ -1,9 +1,10 @@
 import type { RouteHandler } from "@hono/zod-openapi";
 import { eq } from "drizzle-orm";
-import { getAuth } from "@/auth";
 import { getDb } from "@/db";
 import { contracts, escrows, inspections } from "@/db/schema";
 import type { AppEnv } from "@/factory";
+import { UnauthorizedError } from "@/lib/errors";
+import { logger } from "@/lib/logger";
 import { LedgerPayoutService } from "@/services/payout.service";
 import {
   SettlementError,
@@ -19,10 +20,8 @@ export const proposeSettlementHandler: RouteHandler<
   AppEnv
 > = async (c) => {
   try {
-    const auth = getAuth(c.env);
-    const session = await auth.api.getSession({ headers: c.req.raw.headers });
-    const user = session?.user;
-    if (!user) return c.json({ message: "Unauthorized" }, 401 as const);
+    const user = c.get("user");
+    if (!user) throw new UnauthorizedError();
 
     const { escrowId } = c.req.valid("param");
     const { deductionAmount, reason, inspectionId } = c.req.valid("json");
@@ -120,7 +119,11 @@ export const proposeSettlementHandler: RouteHandler<
       200 as const,
     );
   } catch (err) {
-    console.error("[proposeSettlementHandler] ERROR:", err);
+    if (err instanceof UnauthorizedError) throw err;
+    logger.error("escrows.propose_settlement_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error" }, 500 as const);
   }
 };
@@ -130,10 +133,8 @@ export const acceptSettlementHandler: RouteHandler<
   AppEnv
 > = async (c) => {
   try {
-    const auth = getAuth(c.env);
-    const session = await auth.api.getSession({ headers: c.req.raw.headers });
-    const user = session?.user;
-    if (!user) return c.json({ message: "Unauthorized" }, 401 as const);
+    const user = c.get("user");
+    if (!user) throw new UnauthorizedError();
 
     const { escrowId } = c.req.valid("param");
     const db = getDb(c.env);
@@ -189,10 +190,14 @@ export const acceptSettlementHandler: RouteHandler<
       200 as const,
     );
   } catch (err) {
+    if (err instanceof UnauthorizedError) throw err;
     if (err instanceof SettlementError) {
       return c.json({ message: err.message }, err.status);
     }
-    console.error("[acceptSettlementHandler] ERROR:", err);
+    logger.error("escrows.accept_settlement_failed", {
+      requestId: c.get("requestId"),
+      error: err,
+    });
     return c.json({ message: "Internal Server Error" }, 500 as const);
   }
 };
