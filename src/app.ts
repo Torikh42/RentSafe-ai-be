@@ -14,6 +14,7 @@ import statisticsRouter from "./modules/statistics";
 import escrowsRouter from "./modules/escrows";
 import { paymentsRouter } from "./modules/payments";
 import webhooksRouter from "./modules/webhooks";
+import disputesRouter from "./modules/disputes";
 import z from "zod";
 
 const app = createRouter();
@@ -148,6 +149,9 @@ app.route("/api/payments", paymentsRouter);
 
 // Webhooks
 app.route("/api/webhooks", webhooksRouter);
+
+// Disputes
+app.route("/api/disputes", disputesRouter);
 
 app.get("/", (c) => c.text("RentSafe-ai API is running."));
 

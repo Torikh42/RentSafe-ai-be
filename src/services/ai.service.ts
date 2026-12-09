@@ -1,6 +1,7 @@
 import { generateText, Output } from "ai";
 import { createGoogle } from "@ai-sdk/google";
 import { z } from "zod";
+import { GEMINI_MODELS } from "./ai-models";
 
 const FairnessResultSchema = z.object({
   score: z.number().min(0).max(100),
@@ -9,12 +10,7 @@ const FairnessResultSchema = z.object({
 
 export class AIService {
   private google: ReturnType<typeof createGoogle>;
-  private models = [
-    "gemini-3.1-flash-lite",
-    "gemini-3-flash",
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-  ];
+  private models = GEMINI_MODELS;
 
   constructor(apiKey: string) {
     this.google = createGoogle({ apiKey });

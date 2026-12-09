@@ -18,6 +18,7 @@ export const analyzeInspectionRoute = createRoute({
         "multipart/form-data": {
           schema: z.object({
             propertyId: z.string(),
+            contractId: z.string().optional(),
             type: z.enum(["pre", "post"]),
             images: z
               .custom<File | File[]>(

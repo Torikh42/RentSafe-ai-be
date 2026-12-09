@@ -18,7 +18,7 @@ export const analyzeInspectionHandler: RouteHandler<
     return c.json({ error: "Unauthorized" }, 401);
   }
 
-  const { propertyId, type, images } = c.req.valid("form");
+  const { propertyId, contractId, type, images } = c.req.valid("form");
 
   // Validate images array is not empty
   if (!images || (Array.isArray(images) && images.length === 0)) {
@@ -44,6 +44,21 @@ export const analyzeInspectionHandler: RouteHandler<
       },
       403,
     );
+  }
+
+  if (contractId) {
+    const contract = await db.query.contracts.findFirst({
+      where: (ct, { eq }) => eq(ct.id, contractId),
+    });
+    if (!contract) {
+      return c.json({ error: "Contract not found" }, 404);
+    }
+    if (contract.propertyId !== propertyId || contract.landlordId !== user.id) {
+      return c.json(
+        { error: "Forbidden - contract does not match property or landlord" },
+        403,
+      );
+    }
   }
 
   // Create Cloudinary service from environment variables
@@ -78,6 +93,7 @@ export const analyzeInspectionHandler: RouteHandler<
     // Save
     const inspection = await service.saveInspection({
       propertyId,
+      contractId,
       landlordId: user.id,
       type,
       images: imagesData,
