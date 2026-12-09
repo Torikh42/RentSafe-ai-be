@@ -37,3 +37,41 @@ export const contractIdParamSchema = z.object({
 export const escrowIdParamSchema = z.object({
   escrowId: z.string().openapi({ description: "ID of the escrow" }),
 });
+
+export const ProposeSettlementBodySchema = z
+  .object({
+    deductionAmount: z.number().int().min(0),
+    reason: z.string().min(3).max(2000),
+    inspectionId: z.string().min(1).optional(),
+  })
+  .openapi("ProposeSettlementBody");
+
+export const ProposeSettlementResponseSchema = z
+  .object({
+    message: z.string(),
+    data: z.object({
+      escrowId: z.string(),
+      settlementStatus: z.literal("proposed"),
+      proposedDeductionAmount: z.number().int(),
+      proposedRefundAmount: z.number().int(),
+      proposedReason: z.string(),
+      proposedInspectionId: z.string().nullable(),
+      proposedAt: z.string().datetime(),
+    }),
+  })
+  .openapi("ProposeSettlementResponse");
+
+export const AcceptSettlementResponseSchema = z
+  .object({
+    message: z.string(),
+    data: z.object({
+      escrowId: z.string(),
+      contractId: z.string(),
+      status: z.enum(["released", "refunded"]),
+      settlementStatus: z.literal("settled"),
+      settledDeductionAmount: z.number().int(),
+      settledRefundAmount: z.number().int(),
+      releasedAt: z.string().datetime(),
+    }),
+  })
+  .openapi("AcceptSettlementResponse");

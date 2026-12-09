@@ -110,6 +110,7 @@ export class InspectionsService {
    */
   async saveInspection(data: {
     propertyId: string;
+    contractId?: string;
     landlordId: string;
     type: "pre" | "post";
     images: { url: string; aiAnalysis: AiAnalysisResult }[];
@@ -130,6 +131,7 @@ export class InspectionsService {
     await this.db.insert(inspections).values({
       id: inspectionId,
       propertyId: data.propertyId,
+      contractId: data.contractId ?? null,
       landlordId: data.landlordId,
       type: data.type,
       summary: overallSummary,

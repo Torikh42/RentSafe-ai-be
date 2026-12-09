@@ -18,6 +18,7 @@ export const contractSchema = z.object({
       "pending_signature",
       "pending_payment",
       "active",
+      "completed",
       "expired",
       "terminated",
     ])

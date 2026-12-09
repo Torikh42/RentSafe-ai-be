@@ -22,6 +22,7 @@ export const InspectionImageResponseSchema = z.object({
 export const InspectionResponseSchema = z.object({
   id: z.string(),
   propertyId: z.string(),
+  contractId: z.string().nullable().optional(),
   landlordId: z.string(),
   type: z.enum(["pre", "post"]),
   referenceInspectionId: z.string().nullable().optional(),
@@ -34,5 +35,6 @@ export const InspectionResponseSchema = z.object({
 
 export const AnalyzeInspectionRequestSchema = z.object({
   propertyId: z.string(),
+  contractId: z.string().optional(),
   type: z.enum(["pre", "post"]),
 });
