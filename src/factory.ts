@@ -9,11 +9,8 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { createFactory } from "hono/factory";
 import type { Context } from "hono";
-import type { Env } from "./env";
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
+import type { Env } from "@/env";
+import { globalErrorHandler } from "@/lib/errors";
 
 /**
  * Request-scoped context variables — di-set oleh middleware, dibaca oleh handler.
@@ -26,7 +23,7 @@ export type AppVariables = {
     name: string;
     email: string;
     image?: string | null;
-    role?: string | null;
+    role: string;
   };
   /** Session aktif — di-set oleh auth middleware */
   session?: {
@@ -47,39 +44,33 @@ export type AppEnv = {
   Variables: AppVariables;
 };
 
-// ---------------------------------------------------------------------------
-// Factory & Router
-// ---------------------------------------------------------------------------
-
-/**
- * Hono factory dengan typed AppEnv.
- * Dipakai untuk membuat middleware dan handler yang type-safe.
- *
- * @example
- * const authMiddleware = factory.createMiddleware(async (c, next) => {
- *   c.set('user', { id: '...', name: '...', email: '...' });
- *   await next();
- * });
- */
 export const factory = createFactory<AppEnv>();
 
 /**
- * Buat Hono router baru dengan tipe AppEnv.
- * Gunakan ini di semua module, bukan `new Hono()` atau `new OpenAPIHono()`.
- *
- * @example
- * const router = createRouter();
- * router.get('/health', (c) => c.json({ status: 'ok' }));
+ * Buat Hono router baru dengan tipe AppEnv, shared validation hook,
+ * dan global DomainError mapper.
  */
-export const createRouter = (): OpenAPIHono<AppEnv> =>
-  new OpenAPIHono<AppEnv>();
+export const createRouter = (): OpenAPIHono<AppEnv> => {
+  const router = new OpenAPIHono<AppEnv>({
+    defaultHook: (result, c) => {
+      if (!result.success) {
+        const requestId = c.get("requestId");
+        return c.json(
+          {
+            success: false as const,
+            code: "VALIDATION_ERROR",
+            message: "Validation failed",
+            errors: result.error.issues,
+            ...(requestId ? { requestId } : {}),
+          },
+          400,
+        );
+      }
+    },
+  });
 
-// ---------------------------------------------------------------------------
-// Convenience Types
-// ---------------------------------------------------------------------------
+  router.onError(globalErrorHandler);
+  return router;
+};
 
-/** Type-safe Context untuk handler yang didefinisikan di luar factory.createHandlers */
 export type AppContext = Context<AppEnv>;
-
-/** Re-export untuk convenience */
-export type { MiddlewareHandler, Next } from "hono";
