@@ -26,6 +26,7 @@ export type AppVariables = {
     name: string;
     email: string;
     image?: string | null;
+    role?: string | null;
   };
   /** Session aktif — di-set oleh auth middleware */
   session?: {
