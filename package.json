@@ -21,7 +21,8 @@
     "format": "oxfmt --write",
     "format:check": "oxfmt --check",
     "lint": "oxlint --deny-warnings",
-    "check": "tsgo --noEmit",
+    "check": "tsgo --noEmit && bun run check:tests",
+    "check:tests": "tsgo -p tests/tsconfig.json --noEmit",
     "check:tsc": "tsc --noEmit",
     "cf-typegen": "wrangler types --env-interface CloudflareBindings",
     "prepare": "husky"

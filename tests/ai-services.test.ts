@@ -107,11 +107,7 @@ describe("AI SDK v7 Services Seam", () => {
         }),
       );
 
-    const cloudinary = new CloudinaryService({
-      cloudName: "c",
-      apiKey: "k",
-      apiSecret: "s",
-    });
+    const cloudinary = new CloudinaryService("c", "k", "s");
     const fakeDb = {} as ConstructorParameters<typeof InspectionsService>[2];
     const inspectionsService = new InspectionsService(
       cloudinary,
@@ -211,11 +207,7 @@ describe("AI SDK v7 Services Seam", () => {
       }),
     } as unknown as ConstructorParameters<typeof InspectionsService>[2];
 
-    const cloudinary = new CloudinaryService({
-      cloudName: "c",
-      apiKey: "k",
-      apiSecret: "s",
-    });
+    const cloudinary = new CloudinaryService("c", "k", "s");
     const inspectionsService = new InspectionsService(
       cloudinary,
       "test-key",
