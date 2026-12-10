@@ -37,7 +37,10 @@ let state: {
   paymentRows: Array<Record<string, unknown>>;
 };
 
+let failPaymentInsert = false;
+
 function resetState() {
+  failPaymentInsert = false;
   state = {
     contract: {
       id: "ctr-1",
@@ -70,6 +73,16 @@ function resetState() {
 }
 
 const fakeDb = {
+  // Snapshot + restore on throw so tests can prove writes are atomic.
+  transaction: async <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => {
+    const snapshot = structuredClone(state);
+    try {
+      return await fn(fakeDb);
+    } catch (err) {
+      state = snapshot;
+      throw err;
+    }
+  },
   query: {
     inspections: {
       findFirst: async () => ({ id: "insp-1", propertyId: "prop-1" }),
@@ -127,6 +140,7 @@ const fakeDb = {
       vals: Record<string, unknown> | Array<Record<string, unknown>>,
     ) => {
       if (table === payments) {
+        if (failPaymentInsert) throw new Error("ledger insert failed");
         const rows = Array.isArray(vals) ? vals : [vals];
         state.paymentRows.push(...rows);
       }
@@ -250,6 +264,26 @@ describe("Escrow Settlement Seam", () => {
     const dupRes = await req("/api/escrows/esc-1/accept-settlement");
     expect(dupRes.status).toBe(400);
     expect(state.paymentRows).toHaveLength(2);
+  });
+
+  it("rolls back escrow and contract when the payment ledger insert fails", async () => {
+    await req("/api/escrows/esc-1/propose-settlement", {
+      deductionAmount: 300_000,
+      reason: "Broken door lock",
+    });
+    activeUser = {
+      id: "tenant-1",
+      name: "Tenant",
+      email: "t@test.com",
+      role: "tenant",
+    };
+    failPaymentInsert = true;
+    const res = await req("/api/escrows/esc-1/accept-settlement");
+    expect(res.status).toBe(500);
+    expect(state.escrow.status).toBe("held");
+    expect(state.escrow.settlementStatus).toBe("proposed");
+    expect(state.contract.status).toBe("active");
+    expect(state.paymentRows).toHaveLength(0);
   });
 
   it("sets escrow status to refunded when deductionAmount is 0", async () => {

@@ -100,7 +100,7 @@ describe("DomainError and HTTP Error Envelope Seam", () => {
     expect(r400.headers.get("x-request-id")).toBe("req-abc-1");
     expect(r400.headers.get("x-content-type-options")).toBe("nosniff");
     expect(r400.headers.get("x-frame-options")).toBe("DENY");
-    expect(await r400.json()).toEqual({
+    expect((await r400.json()) as unknown).toEqual({
       success: false,
       code: "VALIDATION_ERROR",
       message: "Bad input for [redacted]",
@@ -139,7 +139,7 @@ describe("DomainError and HTTP Error Envelope Seam", () => {
     expect(res.headers.get("referrer-policy")).toBe(
       "strict-origin-when-cross-origin",
     );
-    expect(await res.json()).toEqual({
+    expect((await res.json()) as unknown).toEqual({
       success: false,
       code: "ROUTE_NOT_FOUND",
       message: "The requested resource does not exist.",

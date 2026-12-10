@@ -5,6 +5,7 @@ import {
   deletePropertyByOwner,
   findPropertiesByLandlord,
   findPropertyByIdWithLandlord,
+  findPropertyLandlordId,
   findPublicPropertiesPage,
   insertProperty,
   type PropertySearchFilters,
@@ -100,6 +101,15 @@ export class PropertiesService {
       decodeCursor(cursor),
     );
     return buildCursorPage(rows, limit);
+  }
+
+  /**
+   * Cheap ownership gate to run before side effects (e.g. media uploads).
+   * Missing and foreign properties are indistinguishable to avoid enumeration.
+   */
+  async assertOwner(propertyId: string, landlordId: string) {
+    const ownerId = await findPropertyLandlordId(this.db, propertyId);
+    if (ownerId !== landlordId) throw new PropertyNotFoundError();
   }
 
   async updateProperty(

@@ -47,7 +47,7 @@ export async function executeEscrowSettlement(
   payoutService: PayoutService,
   params: { escrowId: string; deductionAmount: number },
 ): Promise<SettlementResult> {
-  const { escrowId, deductionAmount } = params;
+  const { deductionAmount } = params;
 
   if (!Number.isInteger(deductionAmount) || deductionAmount < 0) {
     throw new SettlementError(
@@ -56,6 +56,17 @@ export async function executeEscrowSettlement(
       "Deduction amount must be a non-negative integer",
     );
   }
+
+  // Any throw inside rolls back the escrow, ledger and contract writes together.
+  return db.transaction((tx) => settleInTransaction(tx, payoutService, params));
+}
+
+async function settleInTransaction(
+  db: DbClient,
+  payoutService: PayoutService,
+  params: { escrowId: string; deductionAmount: number },
+): Promise<SettlementResult> {
+  const { escrowId, deductionAmount } = params;
 
   const [row] = await db
     .select({ escrow: escrows, contract: contracts })

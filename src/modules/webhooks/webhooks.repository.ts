@@ -8,6 +8,20 @@ export const findEscrowByOrderId = async (db: DbClient, orderId: string) => {
   });
 };
 
+/**
+ * Re-reads the escrow with a row lock (`FOR UPDATE`). Must be called inside a
+ * transaction so concurrent webhooks for the same order are serialised.
+ */
+export const lockEscrowByOrderId = async (db: DbClient, orderId: string) => {
+  const [row] = await db
+    .select()
+    .from(escrows)
+    .where(eq(escrows.midtransOrderId, orderId))
+    .for("update")
+    .limit(1);
+  return row;
+};
+
 export const updateEscrowStatusById = async (
   db: DbClient,
   escrowId: string,
