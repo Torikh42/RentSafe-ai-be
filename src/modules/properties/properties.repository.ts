@@ -120,6 +120,18 @@ export const searchPropertiesPage = async (
   return baseQuery.orderBy(desc(properties.createdAt)).limit(limit + 1);
 };
 
+export const findPropertyLandlordId = async (
+  db: DbClient,
+  propertyId: string,
+) => {
+  const [row] = await db
+    .select({ landlordId: properties.landlordId })
+    .from(properties)
+    .where(eq(properties.id, propertyId))
+    .limit(1);
+  return row?.landlordId ?? null;
+};
+
 export const updatePropertyByOwner = async (
   db: DbClient,
   propertyId: string,

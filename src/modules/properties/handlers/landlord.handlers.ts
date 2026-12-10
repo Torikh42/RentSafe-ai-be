@@ -113,6 +113,11 @@ export const updatePropertyHandler: RouteHandler<
 
   const { id } = c.req.valid("param");
   const data = c.req.valid("form");
+  const service = new PropertiesService(getDb(c.env));
+  // Authorize before any Cloudinary upload so non-owners cannot burn quota
+  // or leave orphaned files.
+  await service.assertOwner(id, user.id);
+
   const { imageUrl, imageUrls } = await uploadPropertyMedia(
     c.env,
     data.image,
@@ -128,7 +133,6 @@ export const updatePropertyHandler: RouteHandler<
     ...(imageUrls.length > 0 ? { images: imageUrls } : {}),
   };
 
-  const service = new PropertiesService(getDb(c.env));
   const property = await service.updateProperty(id, user.id, updatePayload);
 
   return c.json(
