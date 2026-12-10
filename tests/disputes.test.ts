@@ -82,6 +82,8 @@ function resetState() {
 }
 
 const fakeDb = {
+  transaction: async <T>(fn: (tx: unknown) => Promise<T>): Promise<T> =>
+    fn(fakeDb),
   query: {
     contracts: { findFirst: async () => state.contract },
     escrows: {

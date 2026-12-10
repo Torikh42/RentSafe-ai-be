@@ -8,9 +8,11 @@ import {
   findEscrowByOrderId,
   findExistingWebhookPayment,
   insertPaymentRecord,
+  lockEscrowByOrderId,
   updateEscrowStatusById,
   updatePaymentRecord,
 } from "./webhooks.repository";
+import { type PaymentStatus, resolveMidtransStatuses } from "./webhooks.status";
 
 export interface MidtransWebhookPayload {
   order_id?: string;
@@ -24,29 +26,6 @@ export interface MidtransWebhookPayload {
 }
 
 type EscrowRow = NonNullable<Awaited<ReturnType<typeof findEscrowByOrderId>>>;
-type PaymentStatus = "pending" | "success" | "failed";
-
-function resolveMidtransStatuses(
-  currentEscrowStatus: EscrowRow["status"],
-  txStatus?: string,
-  fraudStatus?: string,
-): { escrowStatus: EscrowRow["status"]; paymentStatus: PaymentStatus } {
-  if (txStatus === "capture") {
-    return fraudStatus === "accept"
-      ? { escrowStatus: "held", paymentStatus: "success" }
-      : { escrowStatus: "pending", paymentStatus: "pending" };
-  }
-  if (txStatus === "settlement") {
-    return { escrowStatus: "held", paymentStatus: "success" };
-  }
-  if (txStatus === "cancel" || txStatus === "deny" || txStatus === "expire") {
-    return { escrowStatus: "failed", paymentStatus: "failed" };
-  }
-  if (txStatus === "pending") {
-    return { escrowStatus: "pending", paymentStatus: "pending" };
-  }
-  return { escrowStatus: currentEscrowStatus, paymentStatus: "pending" };
-}
 
 async function syncWebhookPaymentRecord(
   db: DbClient,
@@ -160,18 +139,67 @@ export async function processMidtransWebhook(
     return { statusCode: 404, status: "error", message: "Escrow not found" };
   }
 
-  const { escrowStatus, paymentStatus } = resolveMidtransStatuses(
-    escrow.status,
-    payload.transaction_status,
-    payload.fraud_status,
-  );
-
-  await updateEscrowStatusById(db, escrow.id, escrowStatus);
-  await syncWebhookPaymentRecord(db, escrow, paymentStatus, payload);
-
-  if (paymentStatus === "success") {
-    await activateContractOnPaymentSuccess(db, escrow.contractId, requestId);
+  // The signature covers gross_amount, but it must also match what we billed.
+  if (Number(grossAmount) !== escrow.amount) {
+    logger.error("webhook.midtrans.amount_mismatch", {
+      requestId,
+      orderId,
+      expected: escrow.amount,
+      received: grossAmount,
+    });
+    return {
+      statusCode: 400,
+      status: "error",
+      message: "Gross amount mismatch",
+    };
   }
 
-  return { statusCode: 200, status: "success", message: "Webhook processed" };
+  // Escrow row update, payment ledger and contract activation commit together
+  // or not at all; the row lock serialises concurrent/duplicate notifications.
+  return db.transaction(async (tx) => {
+    const locked = await lockEscrowByOrderId(tx, orderId);
+    if (!locked) {
+      return {
+        statusCode: 404 as const,
+        status: "error" as const,
+        message: "Escrow not found",
+      };
+    }
+
+    // Only a pending escrow may be driven by Midtrans. Held/released/refunded/
+    // failed are terminal for this webhook, so late or duplicate notifications
+    // (e.g. a stale `pending` or `expire`) must not regress them.
+    if (locked.status !== "pending") {
+      logger.info("webhook.midtrans.ignored_non_pending", {
+        requestId,
+        orderId,
+        escrowStatus: locked.status,
+        transactionStatus: payload.transaction_status,
+      });
+      return {
+        statusCode: 200 as const,
+        status: "success" as const,
+        message: "Webhook ignored",
+      };
+    }
+
+    const { escrowStatus, paymentStatus } = resolveMidtransStatuses(
+      locked.status,
+      payload.transaction_status,
+      payload.fraud_status,
+    );
+
+    await updateEscrowStatusById(tx, locked.id, escrowStatus);
+    await syncWebhookPaymentRecord(tx, locked, paymentStatus, payload);
+
+    if (paymentStatus === "success") {
+      await activateContractOnPaymentSuccess(tx, locked.contractId, requestId);
+    }
+
+    return {
+      statusCode: 200 as const,
+      status: "success" as const,
+      message: "Webhook processed",
+    };
+  });
 }
