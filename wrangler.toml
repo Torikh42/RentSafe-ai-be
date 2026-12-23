@@ -2,6 +2,7 @@ name = "rentsafe-ai-be-production"
 main = "src/index.ts"
 compatibility_date = "2025-03-17"
 compatibility_flags = ["nodejs_compat"]
+upload_source_maps = true
 
 # Cloudflare Hyperdrive for PostgreSQL connection pooling
 [[hyperdrive]]
@@ -21,6 +22,12 @@ localConnectionString = "postgresql://neondb_owner:npg_aXnwETAxb97t@ep-autumn-fi
 #   - GOOGLE_CLIENT_SECRET
 #   - FRONTEND_URLS
 #
+# Optional Sentry observability bindings (dev/test/CI run as no-op without DSN):
+#   - SENTRY_DSN                (wrangler secret put SENTRY_DSN)
+#   - SENTRY_ENVIRONMENT        (e.g. production)
+#   - SENTRY_RELEASE            (injected by deploy script as full git SHA)
+#   - SENTRY_TRACES_SAMPLE_RATE (optional float 0..1, defaults to 0.05)
+#
 # For local development, set these in .dev.vars
 # ============================================================
 
@@ -34,6 +41,6 @@ localConnectionString = "postgresql://neondb_owner:npg_aXnwETAxb97t@ep-autumn-fi
 [observability]
 [observability.logs]
 enabled = true
-invocation_logs = true
+invocation_logs = false
 
 [observability.traces]
