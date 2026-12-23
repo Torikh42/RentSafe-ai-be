@@ -77,8 +77,22 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx wrangler deploy --dry-run --outdir dist
 
+  smoke-test-local:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Run local workerd smoke test
+        env:
+          SENTRY_RELEASE: ${{ github.sha }}
+        run: bash scripts/smoke-test-local.sh
+
   smoke-test:
-    needs: [lint, format, typecheck, test, openapi-check, build-dry-run]
+    needs: [lint, format, typecheck, test, openapi-check, build-dry-run, smoke-test-local]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
