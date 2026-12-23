@@ -8,7 +8,8 @@ upload_source_maps = true
 [[hyperdrive]]
 binding = "HYPERDRIVE"
 id = "84d544be300d480689904aeafba505f5"
-# Local development uses DATABASE_URL from .dev.vars (never commit credentials here).
+# Local development: set CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE
+# and DATABASE_URL in .dev.vars (never commit credentials here).
 
 # ============================================================
 # Secrets — DO NOT define secrets in this file.

@@ -21,8 +21,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Use a temp env file so any existing local .dev.vars is never overwritten.
-# Passing --var flags keeps credentials strictly dummy and in-command.
+# Use dummy non-production bindings so local .dev.vars is never overwritten.
+# Passing CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE satisfies
+# wrangler dev's Hyperdrive check without committing credentials to wrangler.toml.
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="${CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE:-postgresql://user:pass@127.0.0.1:5432/rentsafe_smoke}" \
 bunx wrangler dev --port "${PORT}" --ip 127.0.0.1 \
   --env="" \
   --var "DATABASE_URL:postgresql://user:pass@127.0.0.1:5432/rentsafe_smoke" \
