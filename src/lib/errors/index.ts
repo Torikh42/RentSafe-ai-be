@@ -149,6 +149,24 @@ export function mapErrorToHttp(
   };
 }
 
+export function serverMisconfigurationResponse(
+  c: Context,
+  issues: ReadonlyArray<{ path: string; message: string }>,
+): Response {
+  const requestId: string | undefined = c.get("requestId");
+  logger.error("env.invalid_configuration", {
+    requestId,
+    path: c.req.path,
+    issues,
+  });
+  const body = buildErrorBody(
+    "SERVER_MISCONFIGURATION",
+    "Server misconfiguration",
+    requestId,
+  );
+  return c.json(body, 500);
+}
+
 export function routeNotFoundResponse(c: Context): Response {
   const requestId: string | undefined = c.get("requestId");
   const body = buildErrorBody(

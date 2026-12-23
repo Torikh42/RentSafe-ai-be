@@ -2,11 +2,16 @@ import { Scalar } from "@scalar/hono-api-reference";
 import { getAuth } from "./auth";
 import { EnvSchema } from "./env";
 import { createRouter } from "./factory";
-import { globalErrorHandler, routeNotFoundResponse } from "./lib/errors";
+import {
+  globalErrorHandler,
+  routeNotFoundResponse,
+  serverMisconfigurationResponse,
+} from "./lib/errors";
 import { corsMiddleware } from "./middleware/cors";
 import { requestIdMiddleware } from "./middleware/request-id";
 import { securityHeadersMiddleware } from "./middleware/security-headers";
 import { authRouter } from "./modules/auth";
+import { healthRouter } from "./modules/health";
 import { usersRouter } from "./modules/users";
 import propertiesRouter from "./modules/properties";
 import inspectionsRouter from "./modules/inspections";
@@ -37,8 +42,13 @@ app.use("*", corsMiddleware);
 app.use("*", async (c, next) => {
   const result = EnvSchema.safeParse(c.env);
   if (!result.success) {
-    const errors = result.error.issues.map((i) => i.message);
-    return c.json({ message: "Server misconfiguration", errors }, 500);
+    return serverMisconfigurationResponse(
+      c,
+      result.error.issues.map((i) => ({
+        path: i.path.join("."),
+        message: i.message,
+      })),
+    );
   }
   await next();
 });
@@ -71,7 +81,7 @@ const AuthApiSchema = z.object({
 const openAPICache = new Map<string, unknown>();
 
 app.get("/api/openapi.json", async (c) => {
-  const cacheKey = c.env.DATABASE_URL;
+  const cacheKey = c.env.BETTER_AUTH_URL.replace(/\/$/, "");
   if (openAPICache.has(cacheKey)) return c.json(openAPICache.get(cacheKey));
 
   const auth = getAuth(c.env);
@@ -158,6 +168,8 @@ app.route("/api/webhooks", webhooksRouter);
 app.route("/api/disputes", disputesRouter);
 
 app.get("/", (c) => c.text("RentSafe-ai API is running."));
+
+app.route("/health", healthRouter);
 
 app.notFound(routeNotFoundResponse);
 
