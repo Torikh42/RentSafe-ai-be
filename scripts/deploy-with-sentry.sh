@@ -24,6 +24,7 @@ echo "Injecting Sentry debug IDs..."
 bunx sentry-cli sourcemaps inject dist
 
 echo "Deploying rentsafe-ai-be (SENTRY_RELEASE=${SENTRY_RELEASE})..."
-bunx wrangler deploy --no-bundle --var "SENTRY_RELEASE:${SENTRY_RELEASE}" "$@" dist/index.js
+# Keep positional entrypoint before --var so Wrangler does not parse it as a var binding.
+bunx wrangler deploy dist/index.js --no-bundle --var "SENTRY_RELEASE:${SENTRY_RELEASE}" "$@"
 
 bun run sentry:sourcemaps
