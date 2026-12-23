@@ -8,7 +8,7 @@ upload_source_maps = true
 [[hyperdrive]]
 binding = "HYPERDRIVE"
 id = "84d544be300d480689904aeafba505f5"
-localConnectionString = "postgresql://neondb_owner:npg_aXnwETAxb97t@ep-autumn-firefly-a1820olb-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+# Local development uses DATABASE_URL from .dev.vars (never commit credentials here).
 
 # ============================================================
 # Secrets — DO NOT define secrets in this file.

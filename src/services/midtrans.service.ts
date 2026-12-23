@@ -20,10 +20,15 @@ export interface MidtransServiceConfig {
   isProduction: boolean;
 }
 
+const MIDTRANS_FETCH_TIMEOUT_MS = 10_000;
+
 export class MidtransError extends Error {
-  constructor(message: string) {
+  readonly cause?: unknown;
+
+  constructor(message: string, cause?: unknown) {
     super(message);
     this.name = "MidtransError";
+    this.cause = cause;
   }
 }
 
@@ -45,25 +50,39 @@ export async function createSnapTransaction(
 
   const authString = btoa(`${config.serverKey}:`);
 
-  const response = await fetch(baseUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      Authorization: `Basic ${authString}`,
-    },
-    body: JSON.stringify({
-      transaction_details: {
-        order_id: params.orderId,
-        gross_amount: params.grossAmount,
+  let response: Response;
+  try {
+    response = await fetch(baseUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: `Basic ${authString}`,
       },
-      customer_details: {
-        first_name: params.customerDetails.firstName,
-        email: params.customerDetails.email,
-      },
-      item_details: params.itemDetails,
-    }),
-  });
+      body: JSON.stringify({
+        transaction_details: {
+          order_id: params.orderId,
+          gross_amount: params.grossAmount,
+        },
+        customer_details: {
+          first_name: params.customerDetails.firstName,
+          email: params.customerDetails.email,
+        },
+        item_details: params.itemDetails,
+      }),
+      signal: AbortSignal.timeout(MIDTRANS_FETCH_TIMEOUT_MS),
+    });
+  } catch (error) {
+    const isTimeout = error instanceof Error && error.name === "TimeoutError";
+    logger.error("midtrans.create_transaction_network_error", {
+      isTimeout,
+      error,
+    });
+    throw new MidtransError(
+      isTimeout ? "Koneksi ke Midtrans timeout" : "Gagal menghubungi Midtrans",
+      error,
+    );
+  }
 
   if (!response.ok) {
     const errorData = await response.text();

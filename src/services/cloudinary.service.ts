@@ -4,6 +4,8 @@ import {
   sanitizeCloudinaryPublicId,
 } from "./cloudinary-signer";
 
+const CLOUDINARY_FETCH_TIMEOUT_MS = 15_000;
+
 interface CloudinaryUploadResponse {
   secure_url: string;
 }
@@ -50,7 +52,11 @@ export class CloudinaryService {
     try {
       const response = await fetch(
         `https://api.cloudinary.com/v1_1/${this.cloudName}/image/upload`,
-        { method: "POST", body: formData },
+        {
+          method: "POST",
+          body: formData,
+          signal: AbortSignal.timeout(CLOUDINARY_FETCH_TIMEOUT_MS),
+        },
       );
 
       if (!response.ok) {
@@ -121,6 +127,7 @@ export class CloudinaryService {
         {
           method: "GET",
           headers: { Authorization: `Basic ${auth}` },
+          signal: AbortSignal.timeout(CLOUDINARY_FETCH_TIMEOUT_MS),
         },
       );
 
@@ -165,7 +172,11 @@ export class CloudinaryService {
     try {
       const response = await fetch(
         `https://api.cloudinary.com/v1_1/${this.cloudName}/image/destroy`,
-        { method: "POST", body: formData },
+        {
+          method: "POST",
+          body: formData,
+          signal: AbortSignal.timeout(CLOUDINARY_FETCH_TIMEOUT_MS),
+        },
       );
 
       if (!response.ok) {
