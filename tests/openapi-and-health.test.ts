@@ -71,6 +71,7 @@ describe("HTTP App Seam (app.fetch)", () => {
     };
     expect(doc.openapi).toBe("3.0.0");
     expect(doc.paths["/health"]).toBeDefined();
+    expect(doc.paths["/health/ready"]).toBeDefined();
     expect(doc.paths["/api/properties"]).toBeDefined();
     expect(doc.paths["/api/contracts/generate"]).toBeDefined();
     expect(doc.paths["/api/inspections/analyze"]).toBeDefined();
