@@ -2,7 +2,9 @@ import { factory } from "@/factory";
 
 const SAFE_REQUEST_ID_RE = /^[a-zA-Z0-9_.:-]{1,128}$/;
 
-function resolveRequestId(headerValue: string | undefined): string | null {
+export function resolveRequestId(
+  headerValue: string | undefined | null,
+): string | null {
   if (!headerValue) return null;
   const trimmed = headerValue.trim();
   return SAFE_REQUEST_ID_RE.test(trimmed) ? trimmed : null;

@@ -1,6 +1,8 @@
+import * as Sentry from "@sentry/cloudflare";
 import { getAuth } from "@/auth";
 import { factory } from "@/factory";
 import { ForbiddenError, UnauthorizedError } from "@/lib/errors";
+import { getRequestLog } from "@/lib/observability/evlog";
 
 export type PlatformRole = "tenant" | "landlord" | "admin";
 
@@ -25,14 +27,24 @@ export const authMiddleware = factory.createMiddleware(async (c, next) => {
       ? session.user.role
       : "tenant";
 
-  c.set("user", {
+  const user = {
     id: session.user.id,
     name: session.user.name,
     email: session.user.email,
     image: session.user.image ?? null,
     role: rawRole,
-  });
+  };
+  c.set("user", user);
   c.set("session", session.session);
+
+  getRequestLog()?.set({
+    userId: user.id,
+    userRole: user.role,
+    userEmail: user.email,
+    userName: user.name,
+  });
+  Sentry.setUser({ id: user.id, email: user.email, username: user.name });
+  Sentry.setTag("user.role", user.role);
 
   await next();
 });

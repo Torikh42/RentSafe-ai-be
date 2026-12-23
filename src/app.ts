@@ -1,4 +1,5 @@
 import { Scalar } from "@scalar/hono-api-reference";
+import { routePath } from "hono/route";
 import { getAuth } from "./auth";
 import { EnvSchema } from "./env";
 import { createRouter } from "./factory";
@@ -7,6 +8,7 @@ import {
   routeNotFoundResponse,
   serverMisconfigurationResponse,
 } from "./lib/errors";
+import { getRequestLog } from "./lib/observability/evlog";
 import { corsMiddleware } from "./middleware/cors";
 import { requestIdMiddleware } from "./middleware/request-id";
 import { securityHeadersMiddleware } from "./middleware/security-headers";
@@ -35,6 +37,10 @@ const openApiInfo = {
 
 // Request correlation, security headers, and CORS before any route or validation
 app.use("*", requestIdMiddleware);
+app.use("*", async (c, next) => {
+  await next();
+  getRequestLog()?.set({ routePath: routePath(c) });
+});
 app.use("*", securityHeadersMiddleware);
 app.use("*", corsMiddleware);
 

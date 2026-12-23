@@ -4,6 +4,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ZodError, z } from "zod";
 import type { AppEnv } from "@/factory";
 import { logger } from "@/lib/logger";
+import { observeHttpError } from "@/lib/observability/http-error-bridge";
 import { DomainError } from "./domain-error";
 
 export {
@@ -180,24 +181,6 @@ export function routeNotFoundResponse(c: Context): Response {
 export const globalErrorHandler: ErrorHandler<AppEnv> = (err, c) => {
   const requestId = c.get("requestId");
   const mapped = mapErrorToHttp(err, requestId);
-
-  if (mapped.status >= 500) {
-    logger.error("http.unhandled_error", {
-      requestId,
-      status: mapped.status,
-      code: mapped.body.code,
-      path: c.req.path,
-      error: err,
-    });
-  } else if (err instanceof DomainError && err.auditReason) {
-    logger.warn("http.domain_error", {
-      requestId,
-      status: mapped.status,
-      code: mapped.body.code,
-      auditReason: err.auditReason,
-      userImpact: err.userImpact,
-    });
-  }
-
+  observeHttpError(err, mapped, c);
   return c.json(mapped.body, mapped.status);
 };
