@@ -1,7 +1,7 @@
 name = "rentsafe-ai-be-production"
 main = "src/index.ts"
 compatibility_date = "2025-03-17"
-compatibility_flags = ["nodejs_compat"]
+compatibility_flags = ["nodejs_compat", "fetch_redirect_error"]
 upload_source_maps = true
 
 # Cloudflare Hyperdrive for PostgreSQL connection pooling

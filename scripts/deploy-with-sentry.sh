@@ -16,7 +16,14 @@ export NODE_ENV=production
 SENTRY_RELEASE="${SENTRY_RELEASE:-${WORKERS_CI_COMMIT_SHA:-$(git rev-parse HEAD)}}"
 export SENTRY_RELEASE
 
+echo "Building rentsafe-ai-be (SENTRY_RELEASE=${SENTRY_RELEASE})..."
+rm -rf dist
+bunx wrangler deploy --dry-run --minify --outdir dist
+
+echo "Injecting Sentry debug IDs..."
+bunx sentry-cli sourcemaps inject dist
+
 echo "Deploying rentsafe-ai-be (SENTRY_RELEASE=${SENTRY_RELEASE})..."
-bunx wrangler deploy --minify --outdir dist --var "SENTRY_RELEASE:${SENTRY_RELEASE}" "$@"
+bunx wrangler deploy --no-bundle --var "SENTRY_RELEASE:${SENTRY_RELEASE}" "$@" dist/index.js
 
 bun run sentry:sourcemaps
