@@ -92,7 +92,16 @@ jobs:
         run: bash scripts/smoke-test-local.sh
 
   smoke-test:
-    needs: [lint, format, typecheck, test, openapi-check, build-dry-run, smoke-test-local]
+    needs:
+      [
+        lint,
+        format,
+        typecheck,
+        test,
+        openapi-check,
+        build-dry-run,
+        smoke-test-local,
+      ]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
