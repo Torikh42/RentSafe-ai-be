@@ -76,3 +76,56 @@ jobs:
           bun-version: latest
       - run: bun install --frozen-lockfile
       - run: bunx wrangler deploy --dry-run --outdir dist
+
+  smoke-test-local:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Run local workerd smoke test
+        env:
+          SENTRY_RELEASE: ${{ github.sha }}
+        run: bash scripts/smoke-test-local.sh
+
+  smoke-test:
+    needs:
+      [
+        lint,
+        format,
+        typecheck,
+        test,
+        openapi-check,
+        build-dry-run,
+        smoke-test-local,
+      ]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify live deployment health and release
+        env:
+          PRODUCTION_API_URL: ${{ secrets.PRODUCTION_API_URL }}
+          EXPECTED_RELEASE: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PRODUCTION_API_URL:-}" ]; then
+            echo "PRODUCTION_API_URL not set; skipping post-deploy smoke test."
+            exit 0
+          fi
+          BASE_URL="${PRODUCTION_API_URL%/}"
+          for i in $(seq 1 18); do
+            HEADERS=$(curl -fsS -D - -o /dev/null "${BASE_URL}/health" 2>/dev/null | tr -d '\r' || true)
+            if echo "${HEADERS}" | grep -iq "^x-rentsafe-release: ${EXPECTED_RELEASE}$"; then
+              echo "Release ${EXPECTED_RELEASE} is live (attempt ${i})."
+              curl -fsS "${BASE_URL}/health/ready"
+              echo ""
+              exit 0
+            fi
+            echo "Waiting for Cloudflare Workers Builds to publish ${EXPECTED_RELEASE} (attempt ${i}/18)..."
+            sleep 10
+          done
+          echo "Timed out waiting for release ${EXPECTED_RELEASE} on ${BASE_URL}/health." >&2
+          exit 1

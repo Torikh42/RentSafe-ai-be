@@ -30,12 +30,33 @@ describe("HTTP App Seam (app.fetch)", () => {
     expect(await res.text()).toBe("RentSafe-ai API is running.");
   });
 
-  it("returns 500 when required env bindings are missing", async () => {
+  it("returns 200 structured JSON for /health liveness endpoint", async () => {
+    const res = await app.fetch(
+      new Request("http://localhost/health"),
+      mockEnv,
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { status: string; timestamp: string };
+    expect(body.status).toBe("ok");
+    expect(Number.isNaN(Date.parse(body.timestamp))).toBe(false);
+  });
+
+  it("returns 500 with unified ErrorResponse and no config details when env bindings are missing", async () => {
     const res = await app.fetch(new Request("http://localhost/"), {});
     expect(res.status).toBe(500);
-    const body = (await res.json()) as { message: string; errors: string[] };
+    const body = (await res.json()) as {
+      success: boolean;
+      code: string;
+      message: string;
+      requestId?: string;
+      errors?: unknown;
+    };
+    expect(body.success).toBe(false);
+    expect(body.code).toBe("SERVER_MISCONFIGURATION");
     expect(body.message).toBe("Server misconfiguration");
-    expect(body.errors.length).toBeGreaterThan(0);
+    expect(body.requestId).toBeDefined();
+    expect(body.errors).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain("DATABASE_URL");
   });
 
   it("serves merged OpenAPI schema including Better Auth paths at /api/openapi.json", async () => {
@@ -49,6 +70,8 @@ describe("HTTP App Seam (app.fetch)", () => {
       paths: Record<string, unknown>;
     };
     expect(doc.openapi).toBe("3.0.0");
+    expect(doc.paths["/health"]).toBeDefined();
+    expect(doc.paths["/health/ready"]).toBeDefined();
     expect(doc.paths["/api/properties"]).toBeDefined();
     expect(doc.paths["/api/contracts/generate"]).toBeDefined();
     expect(doc.paths["/api/inspections/analyze"]).toBeDefined();

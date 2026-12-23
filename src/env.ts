@@ -65,4 +65,9 @@ export const EnvSchema = z.object({
 export type Env = z.infer<typeof EnvSchema> & {
   /** Cloudflare Hyperdrive binding for connection pooling */
   HYPERDRIVE?: Hyperdrive;
+  /** Optional Sentry observability bindings (unset in local dev/test/CI) */
+  SENTRY_DSN?: string;
+  SENTRY_ENVIRONMENT?: string;
+  SENTRY_RELEASE?: string;
+  SENTRY_TRACES_SAMPLE_RATE?: string;
 };

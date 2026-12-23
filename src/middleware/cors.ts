@@ -30,8 +30,17 @@ export const corsMiddleware = factory.createMiddleware((c, next) => {
       // Better Auth uses these internally for CSRF and session
       "x-better-auth-url",
       "x-better-auth-secret",
+      // Distributed tracing and request correlation headers
+      "sentry-trace",
+      "baggage",
+      "X-Request-Id",
     ],
-    exposeHeaders: ["Content-Length", "Set-Cookie"],
+    exposeHeaders: [
+      "Content-Length",
+      "Set-Cookie",
+      "X-Request-Id",
+      "X-RentSafe-Release",
+    ],
     maxAge: 600,
     credentials: true,
   })(c, next);
