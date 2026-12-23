@@ -13,7 +13,7 @@ if [ "${ALLOW_NO_SOURCEMAPS:-}" != "1" ]; then
 fi
 
 export NODE_ENV=production
-SENTRY_RELEASE="${SENTRY_RELEASE:-$(git rev-parse HEAD)}"
+SENTRY_RELEASE="${SENTRY_RELEASE:-${WORKERS_CI_COMMIT_SHA:-$(git rev-parse HEAD)}}"
 export SENTRY_RELEASE
 
 echo "Deploying rentsafe-ai-be (SENTRY_RELEASE=${SENTRY_RELEASE})..."

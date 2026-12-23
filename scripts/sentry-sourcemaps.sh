@@ -14,7 +14,7 @@ if [ -z "${SENTRY_AUTH_TOKEN:-}" ] || [ -z "${SENTRY_ORG:-}" ] || [ -z "${SENTRY
   exit 0
 fi
 
-SENTRY_RELEASE="${SENTRY_RELEASE:-$(git rev-parse HEAD)}"
+SENTRY_RELEASE="${SENTRY_RELEASE:-${WORKERS_CI_COMMIT_SHA:-$(git rev-parse HEAD)}}"
 
 bunx sentry-cli releases new "${SENTRY_RELEASE}" \
   --org "${SENTRY_ORG}" \
