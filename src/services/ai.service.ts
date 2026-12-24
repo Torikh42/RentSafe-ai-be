@@ -1,8 +1,7 @@
 import { generateText, Output } from "ai";
 import { createGoogle } from "@ai-sdk/google";
 import { z } from "zod";
-import { logger } from "@/lib/logger";
-import { GEMINI_MODELS } from "./ai-models";
+import { AI_TEXT_TIMEOUT_MS, runWithGeminiFallback } from "./ai-models";
 
 const FairnessResultSchema = z.object({
   score: z.number().min(0).max(100),
@@ -11,7 +10,6 @@ const FairnessResultSchema = z.object({
 
 export class AIService {
   private google: ReturnType<typeof createGoogle>;
-  private models = GEMINI_MODELS;
 
   constructor(apiKey: string) {
     this.google = createGoogle({ apiKey });
@@ -41,20 +39,22 @@ export class AIService {
       Output ONLY the contract text in plain text or simple markdown.
     `;
 
-    let lastError: unknown = null;
-    for (const modelId of this.models) {
-      try {
+    return runWithGeminiFallback(
+      {
+        eventName: "ai.contract_fallback",
+        perAttemptTimeoutMs: AI_TEXT_TIMEOUT_MS,
+      },
+      async ({ modelId, abortSignal, maxRetries }) => {
         const { text } = await generateText({
           model: this.google(modelId),
           prompt,
+          abortSignal,
+          maxRetries,
         });
         return text;
-      } catch (error) {
-        logger.warn("ai.contract_fallback", { modelId, error });
-        lastError = error;
-      }
-    }
-    throw lastError || new Error("Failed to generate contract with AI.");
+      },
+      "Failed to generate contract with AI.",
+    );
   }
 
   async analyzeFairness(
@@ -69,24 +69,24 @@ export class AIService {
       ${contractText}
     `;
 
-    let lastError: unknown = null;
-    for (const modelId of this.models) {
-      try {
+    return runWithGeminiFallback(
+      {
+        eventName: "ai.fairness_fallback",
+        perAttemptTimeoutMs: AI_TEXT_TIMEOUT_MS,
+      },
+      async ({ modelId, abortSignal, maxRetries }) => {
         const result = await generateText({
           model: this.google(modelId),
           output: Output.object({
             schema: FairnessResultSchema,
           }),
           prompt,
+          abortSignal,
+          maxRetries,
         });
         return result.output;
-      } catch (error) {
-        logger.warn("ai.fairness_fallback", { modelId, error });
-        lastError = error;
-      }
-    }
-    throw (
-      lastError || new Error("Failed to analyze contract fairness with AI.")
+      },
+      "Failed to analyze contract fairness with AI.",
     );
   }
 }
