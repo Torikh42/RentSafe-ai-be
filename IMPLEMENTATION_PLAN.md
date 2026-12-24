@@ -1,25 +1,27 @@
 # 🚀 RentSafe AI — Backend Implementation Plan
 
-> **Stack:** Hono + Cloudflare Workers + Better Auth (Google OAuth) + Drizzle ORM + Neon PostgreSQL + Cloudflare Hyperdrive + R2 Bucket
+> **Stack:** Hono + Cloudflare Workers + Better Auth (Google OAuth) + Drizzle ORM + Neon PostgreSQL + Cloudflare Hyperdrive + Cloudinary + Sentry & evlog
 > **Dokumen Referensi:** `Geost_RentSafeAI.md`
-> **Last Updated:** 10 April 2026
+> **Last Updated:** 24 December 2026
 
 ---
 
-## 📋 Daftar Fitur (Berdasarkan Dokumen)
+## 📋 Daftar Fitur (Berdasarkan Kondisi Codebase Aktual)
 
-| #   | Fitur                                                         | Status       | Priority |
-| --- | ------------------------------------------------------------- | ------------ | -------- |
-| 1   | **Authentication & Authorization** (Google OAuth, Role-based) | ✅ Selesai   | P0       |
-| 2   | **Property Management** (CRUD, AI Inspection)                 | ✅ Selesai   | P0       |
-| 3   | **Smart Contract Generation** (AI-powered)                    | ✅ Selesai   | P0       |
-| 4   | **Booking & Rental Lifecycle**                                | ✅ Selesai   | P0       |
-| 5   | **Escrow System** (Midtrans Integration)                      | ❌ Belum ada | P1       |
-| 6   | **AI Property Inspection** (Gemini Vision API)                | ✅ Selesai   | P0       |
-| 7   | **Dispute Resolution** (AI Arbitration)                       | ❌ Belum ada | P1       |
-| 8   | **File Storage** (Cloudinary for photos)                      | ✅ Selesai   | P0       |
-| 9   | **User Dashboard & Analytics**                                | ✅ Selesai   | P2       |
-| 11  | **Reputation System** (Two-way rating)                        | ❌ Belum ada | P2       |
+| #   | Fitur                                                                                   | Status       | Priority |
+| --- | --------------------------------------------------------------------------------------- | ------------ | -------- |
+| 1   | **Authentication & Authorization** (Google OAuth, Role-based)                           | ✅ Selesai   | P0       |
+| 2   | **Property Management** (CRUD, Search, Keyset Pagination)                               | ✅ Selesai   | P0       |
+| 3   | **Smart Contract Generation** (AI-powered + Fairness Score)                             | ✅ Selesai   | P0       |
+| 4   | **Booking & Rental Lifecycle**                                                          | ✅ Selesai   | P0       |
+| 5   | **Escrow & Settlement System** (Midtrans + Webhook)                                     | ✅ Selesai   | P1       |
+| 6   | **AI Property Inspection** (Gemini Vision API)                                          | ✅ Selesai   | P0       |
+| 7   | **Dispute Resolution** (2-Round AI Arbitration + Admin)                                 | ✅ Selesai   | P1       |
+| 8   | **File Storage** (Cloudinary signed upload/delete)                                      | ✅ Selesai   | P0       |
+| 9   | **User Statistics** (`GET /api/statistics`)                                             | ✅ Selesai   | P2       |
+| 10  | **Observability & Hardening** (Sentry, evlog, Health, Rate Limit, Timeouts, DB Cleanup) | ✅ Selesai   | P1       |
+| 11  | **Landlord Subscription System** (Free/Pro)                                             | ❌ Belum ada | P2       |
+| 12  | **Reputation System** (Two-way rating)                                                  | ❌ Belum ada | P2       |
 
 ---
 
@@ -466,17 +468,20 @@ reviews: {
 
 **Goal:** Email Notifications, Reminders, Bug Fixes, Performance
 
-#### **6.1 Performance & Polish** ✨
+#### **6.1 Performance, Observability & Hardening** ✅ Selesai
 
 **Tasks:**
 
-- [ ] Setup rate limiting (Better Auth sudah ada, tambah untuk endpoints lain)
+- [x] Setup rate limiting (Better Auth + per-isolate middleware untuk endpoint non-auth)
+- [x] Outbound HTTP timeouts (`AbortSignal.timeout` untuk Cloudinary & Midtrans) dan AI fallback runner (`abortSignal`, `totalBudgetMs`, `maxRetries: 0`, fast-fail `400`/`401`/`403`)
+- [x] Request-scoped `pg.Client` cleanup via `AsyncLocalStorage` dan `ctx.waitUntil`
+- [x] Setup error monitoring & tracing (Sentry + `evlog` wide events + Uptime Monitor `/health` & `/health/ready`)
+- [x] API documentation terintegrasi (`bun run openapi:generate` / `openapi:check`)
+- [x] Constant-time Midtrans webhook signature verification + atomic transaction row lock (`FOR UPDATE`)
+- [x] Unit/seam test suites terisolasi untuk seluruh modul inti
 - [ ] Setup caching untuk frequently-accessed data (dashboard, property list)
-- [ ] Audit logging untuk semua critical actions (contract sign, escrow release, verdict)
-- [ ] Setup error monitoring (Sentry atau Cloudflare Logpush)
-- [ ] API documentation update (generate OpenAPI spec)
-- [ ] Load testing untuk critical endpoints
-- [ ] Setup database migrations & seed data untuk testing
+- [ ] Load testing & real-DB integration tests untuk transaksi/locking
+- [ ] Global cross-PoP rate limiting (Cloudflare Rate Limiting binding atau Durable Object)
 
 ---
 
@@ -569,69 +574,73 @@ reviews
 
 ---
 
-## 🔐 API Endpoints Summary
+## 🔐 API Endpoints Summary (Aktual di `openapi.json`)
 
-| Module            | Method   | Endpoint                                | Access        | Status |
-| ----------------- | -------- | --------------------------------------- | ------------- | ------ |
-| **Auth**          | POST/GET | `/api/auth/*`                           | Public        | ✅     |
-| **Users**         | GET      | `/api/me`                               | Authenticated | ❌     |
-|                   | PATCH    | `/api/users/me`                         | Authenticated | ❌     |
-|                   | GET      | `/api/users/:id/reputation`             | Public        | ❌     |
-| **Properties**    | GET      | `/api/properties`                       | Public        | ❌     |
-|                   | GET      | `/api/properties/:id`                   | Public        | ❌     |
-|                   | POST     | `/api/properties`                       | Landlord      | ❌     |
-|                   | PATCH    | `/api/properties/:id`                   | Owner         | ❌     |
-|                   | DELETE   | `/api/properties/:id`                   | Owner         | ❌     |
-|                   | GET      | `/api/properties/my`                    | Landlord      | ❌     |
-| **Bookings**      | POST     | `/api/bookings`                         | Tenant        | ❌     |
-|                   | POST     | `/api/bookings/:id/accept`              | Landlord      | ❌     |
-|                   | POST     | `/api/bookings/:id/reject`              | Landlord      | ❌     |
-|                   | POST     | `/api/bookings/:id/cancel`              | Tenant        | ❌     |
-|                   | GET      | `/api/bookings/my`                      | Authenticated | ❌     |
-| **Contracts**     | POST     | `/api/contracts/generate`               | Authenticated | ❌     |
-|                   | GET      | `/api/contracts/:id`                    | Parties       | ❌     |
-|                   | POST     | `/api/contracts/:id/sign`               | Parties       | ❌     |
-|                   | POST     | `/api/contracts/:id/regenerate`         | Parties       | ❌     |
-|                   | GET      | `/api/contracts/:id/fairness`           | Parties       | ❌     |
-| **Inspections**   | POST     | `/api/inspections`                      | Auto          | ❌     |
-|                   | POST     | `/api/inspections/:id/photos`           | Parties       | ❌     |
-|                   | GET      | `/api/inspections/:id`                  | Parties       | ❌     |
-|                   | POST     | `/api/inspections/:id/analyze`          | System        | ❌     |
-|                   | POST     | `/api/inspections/:id/compare`          | System        | ❌     |
-| **Uploads**       | POST     | `/api/uploads`                          | Authenticated | ❌     |
-|                   | DELETE   | `/api/uploads/:id`                      | Owner         | ❌     |
-| **Escrows**       | POST     | `/api/escrows`                          | System        | ❌     |
-|                   | GET      | `/api/escrows/:id`                      | Parties       | ❌     |
-|                   | POST     | `/api/escrows/:id/pay`                  | Tenant        | ❌     |
-| **Payments**      | GET      | `/api/payments/my`                      | Authenticated | ❌     |
-| **Subscriptions** | POST     | `/api/subscriptions/upgrade`            | Landlord      | ❌     |
-|                   | GET      | `/api/subscriptions/me`                 | Landlord      | ❌     |
-|                   | POST     | `/api/subscriptions/cancel`             | Landlord      | ❌     |
-| **Disputes**      | POST     | `/api/disputes`                         | Parties       | ❌     |
-|                   | GET      | `/api/disputes/:id`                     | Parties       | ❌     |
-|                   | POST     | `/api/disputes/:id/message`             | Parties       | ❌     |
-|                   | POST     | `/api/disputes/:id/evidence`            | Parties       | ❌     |
-|                   | POST     | `/api/disputes/:id/mediate`             | System        | ❌     |
-|                   | POST     | `/api/disputes/:id/accept`              | Parties       | ❌     |
-|                   | POST     | `/api/disputes/:id/reject`              | Parties       | ❌     |
-| **Dashboard**     | GET      | `/api/dashboard/tenant`                 | Tenant        | ❌     |
-|                   | GET      | `/api/dashboard/landlord`               | Landlord      | ❌     |
-|                   | GET      | `/api/dashboard/analytics/property/:id` | Owner         | ❌     |
-| **Reviews**       | POST     | `/api/reviews`                          | Parties       | ❌     |
-|                   | GET      | `/api/users/:id/reviews`                | Public        | ❌     |
-| **Webhooks**      | POST     | `/api/webhooks/midtrans`                | System        | ❌     |
-|                   | POST     | `/api/webhooks/midtrans/subscription`   | System        | ❌     |
+| Module            | Method   | Endpoint                                     | Access        | Status |
+| ----------------- | -------- | -------------------------------------------- | ------------- | ------ |
+| **System**        | GET      | `/health`                                    | Public        | ✅     |
+|                   | GET      | `/health/ready`                              | Public        | ✅     |
+| **Auth**          | POST/GET | `/api/auth/*`                                | Public        | ✅     |
+| **Users**         | PATCH    | `/api/users/me`                              | Authenticated | ✅     |
+|                   | GET      | `/api/users/:id/reputation`                  | Public        | ❌     |
+| **Properties**    | GET      | `/api/properties`                            | Public        | ✅     |
+|                   | GET      | `/api/properties/search`                     | Public        | ✅     |
+|                   | GET      | `/api/properties/me`                         | Landlord      | ✅     |
+|                   | GET      | `/api/properties/{id}`                       | Public        | ✅     |
+|                   | POST     | `/api/properties`                            | Landlord      | ✅     |
+|                   | PATCH    | `/api/properties/{id}`                       | Owner         | ✅     |
+|                   | DELETE   | `/api/properties/{id}`                       | Owner         | ✅     |
+| **Bookings**      | POST     | `/api/bookings`                              | Tenant        | ✅     |
+|                   | GET      | `/api/bookings/my`                           | Authenticated | ✅     |
+|                   | POST     | `/api/bookings/{id}/accept`                  | Landlord      | ✅     |
+|                   | POST     | `/api/bookings/{id}/reject`                  | Landlord      | ✅     |
+|                   | POST     | `/api/bookings/{id}/cancel`                  | Tenant        | ✅     |
+| **Contracts**     | POST     | `/api/contracts/generate`                    | Authenticated | ✅     |
+|                   | GET      | `/api/contracts/my`                          | Authenticated | ✅     |
+|                   | GET      | `/api/contracts/{id}`                        | Parties       | ✅     |
+|                   | POST     | `/api/contracts/{id}/sign`                   | Parties       | ✅     |
+|                   | GET      | `/api/contracts/{id}/fairness`               | Parties       | ✅     |
+| **Statistics**    | GET      | `/api/statistics`                            | Authenticated | ✅     |
+| **Inspections**   | POST     | `/api/inspections/analyze`                   | Landlord      | ✅     |
+|                   | GET      | `/api/inspections/property/{propertyId}`     | Parties       | ✅     |
+|                   | POST     | `/api/inspections/{id}/compare`              | Landlord      | ✅     |
+| **Escrows**       | POST     | `/api/escrows/{contractId}/pay`              | Tenant        | ✅     |
+|                   | GET      | `/api/escrows/my`                            | Authenticated | ✅     |
+|                   | GET      | `/api/escrows/{escrowId}`                    | Parties/Admin | ✅     |
+|                   | POST     | `/api/escrows/{escrowId}/propose-settlement` | Landlord      | ✅     |
+|                   | POST     | `/api/escrows/{escrowId}/accept-settlement`  | Tenant        | ✅     |
+| **Payments**      | GET      | `/api/payments/my`                           | Authenticated | ✅     |
+| **Webhooks**      | POST     | `/api/webhooks/midtrans`                     | System        | ✅     |
+| **Disputes**      | POST     | `/api/disputes`                              | Parties       | ✅     |
+|                   | GET      | `/api/disputes/my`                           | Authenticated | ✅     |
+|                   | GET      | `/api/disputes/{id}`                         | Parties/Admin | ✅     |
+|                   | POST     | `/api/disputes/{id}/messages`                | Parties       | ✅     |
+|                   | POST     | `/api/disputes/{id}/evidence`                | Parties       | ✅     |
+|                   | POST     | `/api/disputes/{id}/mediate`                 | Parties       | ✅     |
+|                   | POST     | `/api/disputes/{id}/accept`                  | Parties       | ✅     |
+|                   | POST     | `/api/disputes/{id}/reject`                  | Parties       | ✅     |
+|                   | POST     | `/api/disputes/{id}/admin-resolve`           | Admin         | ✅     |
+| **Subscriptions** | POST/GET | `/api/subscriptions/*`                       | Landlord      | ❌     |
+| **Reviews**       | POST/GET | `/api/reviews`, `/api/users/:id/reviews`     | Parties/Pub   | ❌     |
 
 ---
 
 ## 🛠️ Services (Cross-Module)
 
-| Service        | File                                 | Purpose                   |
-| -------------- | ------------------------------------ | ------------------------- |
-| **AI Service** | `src/services/ai.service.ts`         | Gemini/OpenRouter wrapper |
-| **Cloudinary** | `src/services/cloudinary.service.ts` | Image upload and CDN      |
-| **Midtrans**   | `src/services/midtrans.service.ts`   | Payment & Escrow          |
-| **Reputation** | `src/services/reputation.service.ts` | Calculate user scores     |
+| Service               | File                                    | Purpose                                      |
+| --------------------- | --------------------------------------- | -------------------------------------------- |
+| **AI Models Runner**  | `src/services/ai-models.ts`             | Shared Gemini fallback, timeout, fast-fail   |
+| **AI Service**        | `src/services/ai.service.ts`            | Contract generation & fairness scoring       |
+| **Inspection AI**     | `src/services/inspection-ai.service.ts` | Gemini Vision analysis & comparison          |
+| **Dispute AI**        | `src/services/dispute-ai.service.ts`    | Bounded 2-round arbitration & amount clamp   |
+| **Inspections**       | `src/services/inspections.service.ts`   | Inspection orchestration & persistence       |
+| **Cloudinary**        | `src/services/cloudinary.service.ts`    | Image upload/destroy with 15s timeout        |
+| **Cloudinary Signer** | `src/services/cloudinary-signer.ts`     | Request signing & public ID sanitization     |
+| **Midtrans**          | `src/services/midtrans.service.ts`      | Snap API (10s timeout) & timing-safe webhook |
+| **Settlement**        | `src/services/settlement.service.ts`    | Atomic ledger-based escrow settlement        |
+| **Payout**            | `src/services/payout.service.ts`        | Payout abstraction for escrow disbursement   |
+| **Observability**     | `src/lib/observability/*`               | Sentry Workers SDK & evlog wide-event drain  |
+| **Reputation**        | _(belum ada)_                           | Calculate user scores (backlog P2)           |
 
 ---
 
@@ -698,11 +707,9 @@ NODE_ENV=production
 
 ---
 
-## ✅ Next Steps (Mulai Sekarang)
+## ✅ Next Steps (Backlog Tersisa)
 
-1. **[P0] Sempurnakan Properties Schema** — Update DB Schema Drizzle (rooms, type, facilities, images array)
-2. **[P0] Update Properties API Handler** — Implement handling for the new fields and arrays
-3. **[P0] Setup AI API Key** — Gemini Google AI Studio
-4. **[P0] Start Phase 2.1 & 2.2** — Booking Module + Contracts + AI Integration
-
-**Mau saya mulai implement Penyempurnaan Properties sekarang?**
+1. **[P1] Frontend Observability & Integration (`RentSafe-ai-fe`)**: setup `@sentry/nextjs` (pola `fe-dignition`) + distributed tracing ke BE + integrasi endpoint utama.
+2. **[P2] Reputation System**: schema `reviews`, `reputation.service.ts`, dan endpoint rating dua arah.
+3. **[P2] Landlord Subscription System**: schema `subscriptions`, gating kuota properti Free/Pro, dan webhook subscription.
+4. **[P2] Real-DB Integration Tests & Caching**: test PostgreSQL riil untuk row lock `FOR UPDATE`, serta cache/global rate limiting bila trafik meningkat.
