@@ -106,6 +106,23 @@ export async function createSnapTransaction(
 }
 
 /**
+ * Constant-time string comparison using UTF-8 byte XOR so digest checks
+ * do not short-circuit on the first differing byte.
+ */
+export function constantTimeEqual(a: string, b: string): boolean {
+  const encoder = new TextEncoder();
+  const aBytes = encoder.encode(a);
+  const bBytes = encoder.encode(b);
+  if (aBytes.length !== bBytes.length) return false;
+
+  let diff = 0;
+  for (let i = 0; i < aBytes.length; i++) {
+    diff |= aBytes[i] ^ bBytes[i];
+  }
+  return diff === 0;
+}
+
+/**
  * Validates the signature from Midtrans webhook
  * Signature = SHA512(order_id + status_code + gross_amount + ServerKey)
  */
@@ -126,5 +143,5 @@ export async function verifySignature(
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 
-  return expectedSignature === signatureKey;
+  return constantTimeEqual(expectedSignature, signatureKey);
 }

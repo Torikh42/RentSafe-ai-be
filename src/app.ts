@@ -10,6 +10,7 @@ import {
 } from "./lib/errors";
 import { getRequestLog } from "./lib/observability/evlog";
 import { corsMiddleware } from "./middleware/cors";
+import { rateLimitMiddleware } from "./middleware/rate-limit";
 import { requestIdMiddleware } from "./middleware/request-id";
 import { securityHeadersMiddleware } from "./middleware/security-headers";
 import { authRouter } from "./modules/auth";
@@ -43,6 +44,7 @@ app.use("*", async (c, next) => {
 });
 app.use("*", securityHeadersMiddleware);
 app.use("*", corsMiddleware);
+app.use("*", rateLimitMiddleware);
 
 // Env validation setelah CORS
 app.use("*", async (c, next) => {
