@@ -1,8 +1,7 @@
 import { generateText, Output } from "ai";
 import { createGoogle } from "@ai-sdk/google";
 import { z } from "zod";
-import { logger } from "@/lib/logger";
-import { GEMINI_MODELS } from "./ai-models";
+import { AI_TEXT_TIMEOUT_MS, runWithGeminiFallback } from "./ai-models";
 
 const VerdictSchema = z.object({
   deductionAmount: z.number(),
@@ -79,13 +78,18 @@ export class DisputeAIService {
       Previous Verdicts: ${input.previousVerdictsContext}
     `;
 
-    let lastError: unknown = null;
-    for (const modelId of GEMINI_MODELS) {
-      try {
+    return runWithGeminiFallback(
+      {
+        eventName: "ai.dispute_verdict_fallback",
+        perAttemptTimeoutMs: AI_TEXT_TIMEOUT_MS,
+      },
+      async ({ modelId, abortSignal, maxRetries }) => {
         const result = await generateText({
           model: this.google(modelId),
           output: Output.object({ schema: VerdictSchema }),
           prompt,
+          abortSignal,
+          maxRetries,
         });
 
         const { deductionAmount, refundAmount } = clampVerdictAmounts(
@@ -103,17 +107,8 @@ export class DisputeAIService {
           reasoning: result.output.reasoning,
           confidenceScore,
         };
-      } catch (error) {
-        logger.warn("ai.dispute_verdict_fallback", { modelId, error });
-        lastError = error;
-      }
-    }
-
-    throw (
-      lastError ||
-      new Error(
-        "Failed to generate dispute verdict with any available AI model.",
-      )
+      },
+      "Failed to generate dispute verdict with any available AI model.",
     );
   }
 }
