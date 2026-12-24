@@ -2,6 +2,7 @@ import type { ExecutionContext } from "@cloudflare/workers-types";
 import * as Sentry from "@sentry/cloudflare";
 import { withSentry } from "@sentry/cloudflare";
 import { app } from "./app";
+import { runWithDbScope } from "./db/scope";
 import type { Env } from "./env";
 import {
   createRequestLogger,
@@ -76,7 +77,11 @@ export const workerHandler = {
     try {
       response = await runWithRequestLog(
         log,
-        () => app.fetch(request, env, ctx),
+        () =>
+          runWithDbScope(
+            () => app.fetch(request, env, ctx),
+            (closing) => ctx.waitUntil(closing),
+          ),
         telemetryState,
       );
     } catch (error) {

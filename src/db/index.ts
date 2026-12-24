@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import type { Env } from "@/env";
 import * as schema from "./schema";
+import { registerScopedDbClient } from "./scope";
 
 /**
  * Creates a fresh DB connection per-request.
@@ -21,6 +22,7 @@ export const getDb = (env: Env) => {
     connectionString,
     connectionTimeoutMillis: 10_000,
   });
+  registerScopedDbClient(client);
   // pg queues queries until the handshake completes; a failed connect rejects queries instead.
   client.connect().catch(() => {});
   return drizzle(client, { schema });
