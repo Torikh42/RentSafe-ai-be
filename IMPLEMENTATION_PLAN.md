@@ -647,9 +647,8 @@ reviews
 ## 🔑 Environment Variables (Final)
 
 ```env
-# Database
+# Database (production uses env.HYPERDRIVE binding)
 DATABASE_URL=postgres://...
-HYPERDRIVE_ID=84d544be300d480689904aeafba505f5
 
 # Auth
 BETTER_AUTH_SECRET=...
@@ -657,13 +656,11 @@ BETTER_AUTH_URL=https://...
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 
-# Frontend
+# Frontend (comma-separated CORS allowlist)
 FRONTEND_URLS=https://app.rentsafe.ai
 
-# AI
-GEMINI_API_KEY=...
-# ATAU
-OPENROUTER_API_KEY=...
+# AI (Google Gemini via @ai-sdk/google)
+GOOGLE_GENERATIVE_AI_API_KEY=...
 
 # Storage (Cloudinary)
 CLOUDINARY_CLOUD_NAME=...
@@ -672,11 +669,20 @@ CLOUDINARY_API_SECRET=...
 
 # Payment (Midtrans)
 MIDTRANS_SERVER_KEY=...
-MIDTRANS_CLIENT_KEY=...
-MIDTRANS_ENVIRONMENT=production|sandbox
+MIDTRANS_IS_PRODUCTION=false
 
-# Notifications (Resend)
-RESEND_API_KEY=...
+# Observability (Sentry + evlog, optional in dev/test/CI)
+SENTRY_DSN=
+SENTRY_ENVIRONMENT=production
+SENTRY_TRACES_SAMPLE_RATE=0.05
+SENTRY_RELEASE=
+
+# Deploy & Sourcemap Upload
+SENTRY_ORG=
+SENTRY_PROJECT=rentsafe-ai-be
+SENTRY_AUTH_TOKEN=
+CLOUDFLARE_ACCOUNT_ID=
+CLOUDFLARE_API_TOKEN=
 
 # General
 NODE_ENV=production
@@ -709,7 +715,7 @@ NODE_ENV=production
 
 ## ✅ Next Steps (Backlog Tersisa)
 
-1. **[P1] Frontend Observability & Integration (`RentSafe-ai-fe`)**: setup `@sentry/nextjs` (pola `fe-dignition`) + distributed tracing ke BE + integrasi endpoint utama.
+1. **[P1] Frontend Observability & Integration (`RentSafe-ai-fe`)**: ✅ selesai pada FE Waves 1-3 (`@sentry/nextjs`, OpenAPI SDK, SSR, RBAC guard, `DESIGN.md` SSOT & a11y).
 2. **[P2] Reputation System**: schema `reviews`, `reputation.service.ts`, dan endpoint rating dua arah.
 3. **[P2] Landlord Subscription System**: schema `subscriptions`, gating kuota properti Free/Pro, dan webhook subscription.
 4. **[P2] Real-DB Integration Tests & Caching**: test PostgreSQL riil untuk row lock `FOR UPDATE`, serta cache/global rate limiting bila trafik meningkat.

@@ -1,219 +1,78 @@
-# AGENTS.md - Project Context & Directives
+# AGENTS.MD — RentSafe AI Backend Directives
 
-> **SYSTEM INSTRUCTION:** ALL AI AGENTS WORKING ON THIS REPOSITORY MUST READ AND ADHERE TO THE FOLLOWING ARCHITECTURAL GUIDELINES. DO NOT DEVIATE WITHOUT EXPLICIT USER OVERRIDE.
+> **SYSTEM INSTRUCTION:** Authoritative architecture guide and Golden Rules for all AI agents working in `RentSafe-ai-be`. Read before modifying code.
+
+---
 
 ## 1. Project Overview
 
-**Project:** RentSafe AI — Backend API
-**Goal:** Platform AI-powered untuk menyelesaikan sengketa sewa kos-kosan & apartemen di Indonesia. Mengatasi "justice gap" di mana biaya hukum (IDR 5-15 juta) > nilai deposit (IDR 1-3 juta).
+**Project:** RentSafe AI — Backend API (`Torikh42/RentSafe-ai-be`)
+**Purpose:** API powering **Contracts**, visual **Inspections**, **Escrow**/**Settlement**, and bounded 2-round AI **Disputes** for boarding houses (`kos`) and apartments in Indonesia.
+**Domain Terms:** Follow `../GLOSSARY.md` consistently (**User**, **Tenant**, **Landlord**, **Admin**, **Property**, **Booking**, **Contract**, **Fairness Score**, **Inspection**, **Baseline Inspection**, **Check-out Inspection**, **Dispute**, **Mediation Round**, **Verdict**, **Deposit**, **Escrow**, **Settlement**, **Payment**).
 
-**Core Features:**
-1. **AI Smart Contracts** — Generate kontrak sewa KUHPerdata-compliant dengan Gemini AI
-2. **AI Property Inspection** — Gemini Vision API untuk dokumentasi kondisi properti (check-in/check-out)
-3. **Smart Escrow** — Deposit dipegang Midtrans, dirilis otomatis berdasarkan AI verdict
-4. **Automated Dispute Resolution** — AI sebagai arbiter netral (multi-round mediation)
-5. **Two-way Reputation System** — Rating untuk tenant & landlord
-
-**Target Users:**
-- **Tenants:** Mahasiswa & young professionals (9.3 juta mahasiswa di Indonesia)
-- **Landlords:** Pemilik kos-kosan & apartemen
-- **Admin:** Platform moderator
-
-**Dokumen Referensi:**
-- `Geost_RentSafeAI.md` — Dokumen lengkap (background, solution, architecture, business model)
-- `IMPLEMENTATION_PLAN.md` — Phase-by-phase implementation plan
-- `GEMINI.MD` — Detailed AI assistant guide (lebih lengkap dengan service guidelines)
+**Reference Docs:**
+- `IMPLEMENTATION_PLAN.md` — Actual endpoint inventory, services, and P2 backlog
+- `../GLOSSARY.md` — Shared domain language across FE and BE
+- `../docs/adr/` — Architectural decision records
+- `Geost_RentSafeAI.md` — Historical product proposal
 
 ---
 
 ## 2. Tech Stack (Strict)
 
-| Layer | Tech | Keterangan |
-|---|---|---|
-| Runtime | **Cloudflare Workers** (via Wrangler) | Bukan Node.js/Bun |
-| Framework | [Hono](https://hono.dev) v4+ | Lightweight web framework |
-| OpenAPI | `@hono/zod-openapi` (`createRoute` + Zod schemas) | Route documentation |
-| Auth | [Better Auth](https://www.better-auth.com) (Google OAuth) | Bukan Supabase |
-| Database | PostgreSQL (Neon Serverless) | |
-| Connection Pooling | **Cloudflare Hyperdrive** | Binding: `env.HYPERDRIVE` |
-| ORM | [Drizzle ORM](https://orm.drizzle.team) | Type-safe query |
-| Storage | **Cloudflare R2** | S3-compatible (foto inspection, contracts) |
-| AI | **Google Gemini** / OpenRouter | Vision API + text generation |
-| Payment | **Midtrans** | Escrow & subscription |
-| Validation | Zod | Request/response validation |
-| Language | TypeScript (strict) | No `any`, no `process.env` |
-| Linting | Oxlint & Oxfmt | Fast lint & format |
-
-> ⚠️ **Cloudflare Workers** bukan Node.js/Bun. Environment variables diakses via `c.env`, **bukan** `process.env`.
-> ⚠️ **JANGAN** cache database connections sebagai singleton — isolate freeze akan memutus TCP → hang → 500 error.
+| Layer              | Tech                                                      | Notes                                                     |
+| ------------------ | --------------------------------------------------------- | --------------------------------------------------------- |
+| Runtime            | **Cloudflare Workers** (Wrangler)                         | Access env via `c.env`                                    |
+| Framework          | Hono v4+                                                  | Lightweight web framework                                 |
+| OpenAPI            | `@hono/zod-openapi` + `@scalar/hono-api-reference`        | `createRoute` + Zod schemas, Scalar UI at `/reference`    |
+| Auth               | Better Auth (Google OAuth + email/password)               | Cookie sessions mounted at `/api/auth/*`                  |
+| Database           | Neon Serverless PostgreSQL                                | Pooled via `env.HYPERDRIVE` in production                 |
+| ORM                | Drizzle ORM                                               | Modular schema under `src/db/schema/`                     |
+| Storage            | **Cloudinary**                                            | Signed upload/destroy (`cloudinary.service.ts`)           |
+| AI                 | **Google Gemini** via `ai` + `@ai-sdk/google`             | Ordered 3.x fallback runner (`src/services/ai-models.ts`) |
+| Payment            | **Midtrans** Snap API                                     | SHA-512 timing-safe webhook verification                  |
+| Observability      | **Sentry (`@sentry/cloudflare`) + `evlog`**               | Wide-event logs, error capture, release SHA header        |
+| Validation / Types | Zod v4, TypeScript strict (`tsgo`)                        | Avoid `any`                                               |
+| Quality / Tests    | Oxlint, Oxfmt, Bun (`scripts/test-isolated.ts`)           | Isolated test runner                                      |
 
 ---
 
-## 3. Architecture & Core Philosophy
-
-Struktur **Modular Monolith** dengan pemisahan layer yang jelas:
-
-- **Modules:** Vertical slices per domain (e.g., `auth`, `properties`, `contracts`, `inspections`, `disputes`)
-- **Services:** Pure business logic untuk cross-module concerns (AI, R2, Midtrans, notifications). **JANGAN** pass Hono Context (`c`) ke Service
-- **Factory:** Single source of truth untuk pembuatan Hono app (`src/factory.ts`)
-- **Database:** Semua schema di `src/db/schema.ts`. Instance dibuat fresh per request via `getDb(env)`
-
-### Database Schema (High-Level)
-
-**Tables yang sudah ada:**
-- `users` — User dengan role (tenant/landlord/admin)
-- `properties` — Data properti/kos
-- `bookings` — Booking requests
-- `session`, `account`, `verification` — Better Auth tables
-
-**Tables yang akan ditambahkan (sesuai IMPLEMENTATION_PLAN.md):**
-- `contracts` — Smart contracts (AI-generated, fairness scoring)
-- `inspections` — Property inspection reports (check-in/check-out)
-- `inspection_items` — Individual photo analysis dengan Gemini Vision
-- `escrows` — Deposit escrow (hold, release, refund)
-- `payments` — Payment transactions (Midtrans)
-- `subscriptions` — Landlord premium (Free/Pro)
-- `disputes` — Dispute cases dengan AI verdict
-- `dispute_messages` — Mediation conversations
-- `dispute_evidence` — Evidence files
-- `reviews` — Two-way reputation rating
-- `notifications` — Email/push notifications
-
----
-
-## 4. The "Golden Rules" (Violations = Immediate Rejection)
+## 3. The 8 Golden Rules
 
 ### Rule 1: The Factory Rule
-
-**JANGAN** gunakan `new Hono()` atau `new OpenAPIHono()` langsung di module. **SELALU** gunakan `createRouter()` dari `src/factory.ts`.
-
-```typescript
-// ✅ GOOD
-import { createRouter } from "@/factory";
-const router = createRouter();
-
-// ❌ BAD
-import { Hono } from "hono";
-const router = new Hono(); // Type safety hilang!
-```
+Always create module routers with `createRouter()` from `@/factory`. Avoid instantiating `new Hono()` or `new OpenAPIHono()` directly in modules.
 
 ### Rule 2: The OpenAPI Documentation Rule
-
-**SELALU** gunakan `createRoute` + `router.openapi()` dari `@hono/zod-openapi` untuk mendokumentasikan route.
-
-```typescript
-// ✅ GOOD
-import { createRoute, z } from "@hono/zod-openapi";
-import { createRouter } from "@/factory";
-
-const router = createRouter();
-
-const getHealthRoute = createRoute({
-  method: "get",
-  path: "/health",
-  tags: ["System"],
-  summary: "Health check",
-  responses: {
-    200: {
-      content: { "application/json": { schema: z.object({ status: z.string() }) } },
-      description: "Service is healthy",
-    },
-  },
-});
-
-router.openapi(getHealthRoute, (c) => c.json({ status: "ok" }, 200));
-
-// ❌ BAD
-router.get("/health", (c) => c.json({ status: "ok" })); // Tidak terdokumentasi!
-```
+Define every route with `createRoute()` and mount via `router.openapi()` so `/doc`, `/api/openapi.json`, and `openapi.json` stay complete.
 
 ### Rule 3: The Validation Rule
-
-**SELALU** definisikan request schema di `createRoute` menggunakan `request.body`, `request.params`, atau `request.query`. Data di-validate otomatis oleh framework.
-
-```typescript
-const createQuizRoute = createRoute({
-  method: "post",
-  path: "/quiz",
-  request: {
-    body: {
-      content: {
-        "application/json": {
-          schema: z.object({ personalityCode: z.string().min(1) }),
-        },
-      },
-    },
-  },
-  responses: { 201: { ... } },
-});
-
-router.openapi(createQuizRoute, async (c) => {
-  const { personalityCode } = c.req.valid("json"); // ← Already validated & typed
-  ...
-});
-```
+Declare `request.body`, `request.params`, and `request.query` Zod schemas inside `createRoute()` and read validated input via `c.req.valid(...)`.
 
 ### Rule 4: The Service Purity Rule
-
-Services harus bisa di-test tanpa Hono. Pass primitives, bukan Context.
-
-```typescript
-// ✅ GOOD
-export const calculateScore = (userId: string, answers: string[]) => { ... };
-
-// ❌ BAD
-export const calculateScore = async (c: Context) => { ... };
-```
+Keep services testable without Hono. Pass primitive arguments or typed inputs, never Hono Context (`c`).
 
 ### Rule 5: The Environment Variable Rule
-
-**JANGAN** pakai `process.env`. Di Cloudflare Workers, env diakses via `c.env`.
-
-```typescript
-// ✅ GOOD
-app.get("/", (c) => {
-  const dbUrl = c.env.DATABASE_URL;
-  ...
-});
-
-// ❌ BAD
-const dbUrl = process.env.DATABASE_URL; // Undefined di Workers!
-```
+In Cloudflare Workers, read environment variables from `c.env` (typed by `EnvSchema` in `src/env.ts`), never `process.env`.
 
 ### Rule 6: The Zod ISO Date Rule
-
-Gunakan `z.string().datetime()` bukan `z.date()` untuk field timestamp di OpenAPI schema (z.date() tidak bisa direpresentasikan di JSON Schema).
-
-```typescript
-// ✅ GOOD
-schema: z.object({ createdAt: z.string().datetime() })
-
-// ❌ BAD
-schema: z.object({ createdAt: z.date() }) // Crash saat generate OpenAPI!
-```
+Use `z.string().datetime()` for timestamp fields in OpenAPI schemas because `z.date()` cannot be represented in JSON Schema.
 
 ### Rule 7: The Import Direction Rule
-
-- `modules/` → imports → `db/schema/`, `auth.ts`, `env.ts`, `services/`
-- `services/` → imports → `db/schema/`
-- ❌ `modules/A` → imports → `modules/B` (Gunakan shared service)
+- `modules/` may import `db/`, `auth.ts`, `env.ts`, `lib/`, `middleware/`, and `services/`.
+- `services/` may import `db/`, `env.ts`, and `lib/`.
+- Share cross-module logic through `services/`; do not import `modules/A` from `modules/B`.
 
 ### Rule 8: The Database Connection Rule
+Create a fresh client per request via `getDb(env)` (`src/db/index.ts`). Module-level singleton pools break after Worker isolate freeze. Every client created inside `runWithDbScope` (`src/db/scope.ts`) is automatically registered and closed when the request completes.
 
-**JANGAN** cache database connections sebagai singleton. Cloudflare Workers isolate freeze akan memutus TCP connections.
+---
 
-```typescript
-// ✅ GOOD — Fresh client per request
-export const getDb = (env: Env) => {
-  const connectionString = env.HYPERDRIVE?.connectionString || env.DATABASE_URL;
-  const client = new pg.Client({ connectionString });
-  client.connect();
-  return drizzle(client, { schema });
-};
+## 4. Operational Guardrails
 
-// ❌ BAD — Singleton pool akan hang setelah isolate freeze
-const pool = new pg.Pool({ connectionString }); // JANGAN INI!
-```
+- **AI Calls:** Route all Gemini calls through `runWithGeminiFallback` in `src/services/ai-models.ts` (enforces `GEMINI_MODELS`, `AI_TEXT_TIMEOUT_MS = 12_000`, `AI_VISION_TIMEOUT_MS = 20_000`, `AI_TOTAL_BUDGET_MS = 30_000`, `maxRetries: 0`, and non-retryable HTTP `400`/`401`/`403` fast-fail).
+- **Error Responses:** Use domain error classes and HTTP error envelopes in `src/lib/errors/`. Global errors and 404s flow through `globalErrorHandler` and `routeNotFoundResponse` in `src/app.ts`.
+- **Database Schema:** Modular tables live in `src/db/schema/` (`auth.ts`, `properties.ts`, `bookings.ts`, `contracts.ts`, `inspections.ts`, `escrows.ts`, `payments.ts`, `disputes.ts`) and are re-exported from `src/db/schema/index.ts`.
+- **Security:** Keep `requestIdMiddleware`, `securityHeadersMiddleware`, `corsMiddleware`, and `rateLimitMiddleware` wired ahead of routes in `src/app.ts`. Verify Midtrans webhooks with timing-safe SHA-512 comparison.
 
 ---
 
@@ -221,171 +80,104 @@ const pool = new pg.Pool({ connectionString }); // JANGAN INI!
 
 ```
 src/
-├── index.ts               # Entry point (export default app)
-├── app.ts                 # Main app: mount middleware + semua module
-├── auth.ts                # Better Auth config & cache
-├── env.ts                 # Zod env schema & Env type (include HYPERDRIVE)
-├── factory.ts             # createRouter(), AppEnv, AppContext
-│
+├── index.ts                      # Entry point (Sentry wrapper + DB scope)
+├── app.ts                        # Middleware, OpenAPI docs, module mounts
+├── auth.ts                       # Better Auth config
+├── env.ts                        # Zod EnvSchema & Env type (incl. HYPERDRIVE, SENTRY_*)
+├── factory.ts                    # createRouter(), AppEnv, AppContext
 ├── db/
-│   ├── index.ts           # getDb(env) — fresh client per request
-│   └── schema.ts          # Drizzle schema (Better Auth + domain tables)
-│
-├── middlewares/
-│   └── cors.ts            # CORS middleware
-│
+│   ├── index.ts                  # getDb(env) — fresh pg.Client per request
+│   ├── scope.ts                  # runWithDbScope (AsyncLocalStorage cleanup)
+│   ├── ping.ts                   # Readiness probe helper
+│   └── schema/                   # auth, bookings, contracts, disputes,
+│                                 # escrows, index, inspections, payments, properties
+├── lib/
+│   ├── common-schemas.ts         # Shared OpenAPI schemas
+│   ├── logger.ts                 # Logger wrapper
+│   ├── errors/                   # Domain errors & HTTP envelopes
+│   └── observability/            # Sentry Workers SDK & evlog helpers
+├── middleware/
+│   ├── auth.ts                   # Session & role guards
+│   ├── cors.ts                   # CORS allowlist middleware
+│   ├── rate-limit.ts             # Rate limiter
+│   ├── request-id.ts             # Request correlation ID
+│   └── security-headers.ts       # Security headers
 ├── modules/
-│   ├── auth/
-│   │   └── index.ts       # /api/auth/* → Better Auth handler
-│   ├── dev/               # DEV ONLY — hapus sebelum production
-│   │   └── index.ts
-│   └── [domain]/          # Setiap fitur baru di sini
-│       ├── [name].routes.ts    # createRoute definitions
-│       ├── [name].handlers.ts  # Hono handlers (glue code)
-│       ├── [name].schema.ts    # Zod schemas (request/response)
-│       └── index.ts            # createRouter() + mount routes
-│
-├── services/              # Cross-module business logic
-│   ├── ai.service.ts      # Gemini/OpenRouter wrapper
-│   ├── r2.service.ts      # Cloudflare R2 (upload, delete, URL)
-│   ├── midtrans.service.ts # Payment & Escrow
-│   └── notification.service.ts # Email/push notifications
-│
+│   ├── auth/                     # /api/auth/*
+│   ├── users/                    # /api/users/*
+│   ├── properties/               # /api/properties/*
+│   ├── bookings/                 # /api/bookings/*
+│   ├── contracts/                # /api/contracts/*
+│   ├── inspections/              # /api/inspections/*
+│   ├── escrows/                  # /api/escrows/*
+│   ├── payments/                 # /api/payments/*
+│   ├── webhooks/                 # /api/webhooks/*
+│   ├── disputes/                 # /api/disputes/*
+│   ├── statistics/               # /api/statistics
+│   └── health/                   # /health, /health/ready
+├── services/
+│   ├── ai-models.ts              # Gemini 3.x fallback & timeout runner
+│   ├── ai.service.ts             # Contract generation & Fairness Score
+│   ├── inspection-ai.service.ts  # Vision analysis & comparison
+│   ├── dispute-ai.service.ts     # 2-round AI arbitration & amount clamp
+│   ├── inspections.service.ts    # Inspection orchestration
+│   ├── cloudinary.service.ts     # Cloudinary upload/destroy (15s timeout)
+│   ├── cloudinary-signer.ts      # Request signing & public ID sanitizer
+│   ├── midtrans.service.ts       # Snap API (10s timeout) & webhook verify
+│   ├── settlement.service.ts     # Atomic ledger-based Escrow Settlement
+│   └── payout.service.ts         # Disbursement abstraction
 └── scripts/
-    └── generate-openapi.ts # bun openapi:generate
+    └── generate-openapi.ts       # Generates openapi.json
 ```
 
 ---
 
-## 6. Development Workflow (Cara Tambah Fitur Baru)
+## 6. Development Workflow & Quality Gate
 
-### Phase 1: Data
-1. Update `src/db/schema.ts` dengan tabel baru
-2. `bun db:push` untuk sync ke DB
-
-### Phase 2: Contract
-3. Buat `src/modules/[domain]/[name].schema.ts` dengan Zod schemas
-4. Buat `src/modules/[domain]/[name].routes.ts` dengan `createRoute()`
-
-### Phase 3: Logic
-5. Buat `src/modules/[domain]/[name].handlers.ts`
-6. Buat `src/modules/[domain]/index.ts` pakai `createRouter()` + mount routes
-7. Daftarkan module di `src/app.ts`
-
-### Phase 4: Docs
-8. `bun run openapi:generate` untuk update `openapi.json`
-
-### Phase 5: Verify
-9. `bun run fl` — Format & lint
-10. `bun run check` — TypeScript type check
+1. **Schema:** Edit `src/db/schema/*.ts`, re-export from `index.ts`, run `bun run push` (or `bun run db:m` for migrations).
+2. **Contract:** Define Zod schemas in `[name].schema.ts` and routes in `[name].routes.ts` using `createRoute()`.
+3. **Logic:** Implement handlers in `[name].handlers.ts`, mount on `createRouter()` in `index.ts`, register in `src/app.ts`.
+4. **Docs:** Run `bun run openapi:generate`.
+5. **Verify:**
+   ```bash
+   bun run fl            # Oxlint (--deny-warnings) + Oxfmt
+   bun run check         # tsgo --noEmit (src/ and tests/)
+   bun run test          # Isolated Bun test suite
+   bun run openapi:check # Confirm openapi.json is in sync
+   ```
 
 ---
 
-## 7. Code Quality Checklist
+## 7. Current Modules & Status
 
-Sebelum commit:
+- **Live (P0/P1):** `/health`, `/health/ready`, `/api/auth/*`, `/api/users/*`, `/api/properties`, `/api/bookings`, `/api/contracts`, `/api/statistics`, `/api/inspections`, `/api/escrows`, `/api/payments`, `/api/webhooks`, `/api/disputes`.
+- **Docs:** `/doc` (Hono OpenAPI JSON), `/api/openapi.json` (merged with Better Auth), `/reference` (Scalar UI).
+- **Backlog (P2):** Landlord Subscriptions (`/api/subscriptions/*`), Two-way Reputation/Reviews (`/api/reviews`, `/api/users/:id/reputation`).
 
-```bash
-bun run fl     # Format & lint
-bun run check  # TypeScript type check
-```
-
-**Rules:**
-- ✅ Tidak ada `new Hono()` / `new OpenAPIHono()` di module (gunakan `createRouter()`)
-- ✅ Tidak ada `process.env` (gunakan `c.env`)
-- ✅ Semua route pakai `createRoute` + `router.openapi()`
-- ✅ Tidak ada `z.date()` di OpenAPI schema (gunakan `z.string().datetime()`)
-- ✅ Services tidak menerima Hono Context
-- ✅ Tidak ada cross-module imports (`modules/A` → `modules/B`)
-- ✅ Database connections tidak di-cache sebagai singleton
-- ✅ TypeScript strict mode (no `any`, proper type narrowing)
-- ✅ Tidak ada unused imports atau variables
+Full route table: `IMPLEMENTATION_PLAN.md`.
 
 ---
 
-## 8. Dev-Only Routes
+## 8. Environment Variables
 
-Route `/test/*` di `src/modules/dev/` **HANYA** untuk development. Sebelum production:
-1. Hapus `import { devRouter }` dari `src/app.ts`
-2. Hapus `app.route("/test", devRouter)` dari `src/app.ts`
-3. Folder `src/modules/dev/` bisa dihapus
-
----
-
-## 9. Current Endpoints Reference
-
-| Method | Endpoint | Access | Status |
-|---|---|---|---|
-| `GET/POST` | `/api/auth/*` | Public | ✅ Better Auth (Google OAuth) |
-| `GET` | `/api/me` | Authenticated | ⏳ TODO |
-| `GET` | `/api/properties` | Public | ⏳ TODO |
-| `GET` | `/api/properties/:id` | Public | ⏳ TODO |
-| `POST` | `/api/properties` | Landlord | ⏳ TODO |
-| `PATCH` | `/api/properties/:id` | Owner | ⏳ TODO |
-| `DELETE` | `/api/properties/:id` | Owner | ⏳ TODO |
-| `GET` | `/doc` | Public | ✅ OpenAPI JSON spec |
-| `GET` | `/reference` | Public | ✅ Scalar UI (API docs) |
-
-**Full endpoint list (50+ endpoints):** See `IMPLEMENTATION_PLAN.md` — Section "API Endpoints Summary"
+Authoritative schema lives in `src/env.ts` and `.env.example`:
+- **Required:** `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `FRONTEND_URLS`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `GOOGLE_GENERATIVE_AI_API_KEY`, `MIDTRANS_SERVER_KEY`.
+- **Optional runtime:** `NODE_ENV`, `MIDTRANS_IS_PRODUCTION` (`"true"`/`"false"`, default `"false"`), `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE`, `SENTRY_TRACES_SAMPLE_RATE`.
+- **Bindings & deploy:** `HYPERDRIVE` (production Postgres pooling), `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`.
 
 ---
 
-## 10. Implementation Status
+## Agent skills
 
-| Phase | Duration | Status | Fitur Utama |
-|---|---|---|---|
-| **Phase 1: Foundation** | Week 1-2 | 🔄 In Progress | Auth ✅, Properties ⏳, R2 Storage ⏳ |
-| **Phase 2: Rental Lifecycle** | Week 3-4 | ⏳ Pending | Contracts, Bookings, AI Contract Gen |
-| **Phase 3: AI Inspection** | Week 5-6 | ⏳ Pending | Gemini Vision, Damage Detection |
-| **Phase 4: Escrow & Payments** | Week 7-8 | ⏳ Pending | Midtrans, Escrow, Subscriptions |
-| **Phase 5: Dispute Resolution** | Week 9-10 | ⏳ Pending | AI Arbitration, Verdict System |
-| **Phase 6: Dashboard & Polish** | Week 11-12 | ⏳ Pending | Dashboards, Reputation, Notifications |
+### Issue tracker
+Backend issues and specs live in GitHub Issues on `Torikh42/RentSafe-ai-be` via `github-mcp-server` or `gh`. See `docs/agents/issue-tracker.md`.
 
-**Detail lengkap:** `IMPLEMENTATION_PLAN.md`
+### Triage labels
+Canonical 5-role triage label mapping (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+Single-context domain glossary (`../GLOSSARY.md`) and ADRs (`../docs/adr/`) at the workspace root. See `docs/agents/domain.md`.
 
 ---
 
-## 11. Environment Variables
-
-```env
-# Database
-DATABASE_URL=postgres://...
-HYPERDRIVE_ID=84d544be300d480689904aeafba505f5
-
-# Auth
-BETTER_AUTH_SECRET=...
-BETTER_AUTH_URL=https://...
-GOOGLE_CLIENT_ID=...
-GOOGLE_CLIENT_SECRET=...
-
-# Frontend
-FRONTEND_URLS=https://app.rentsafe.ai
-
-# AI
-GEMINI_API_KEY=...
-# ATAU
-OPENROUTER_API_KEY=...
-
-# Storage (R2)
-R2_ACCOUNT_ID=...
-R2_ACCESS_KEY_ID=...
-R2_SECRET_ACCESS_KEY=...
-R2_PUBLIC_URL=...
-R2_BUCKET_NAME=...
-
-# Payment (Midtrans)
-MIDTRANS_SERVER_KEY=...
-MIDTRANS_CLIENT_KEY=...
-MIDTRANS_ENVIRONMENT=sandbox
-
-# Notifications (Resend)
-RESEND_API_KEY=...
-
-# General
-NODE_ENV=production
-```
-
----
-
-**Last Updated:** 10 April 2026
-**Maintained By:** Project team + AI assistants
+**Last Updated:** 30 December 2026

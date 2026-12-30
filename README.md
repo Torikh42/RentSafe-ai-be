@@ -1,127 +1,154 @@
 # RentSafe AI — Backend API
 
-> **AI-powered platform untuk menyelesaikan sengketa sewa kos-kosan & apartemen di Indonesia.**
-> Mengatasi "justice gap" di mana biaya hukum (IDR 5-15 juta) > nilai deposit (IDR 1-3 juta).
+> **AI-assisted rental protection platform for boarding houses (`kos`) and apartments in Indonesia.**
+> Bridges the justice gap where legal fees (IDR 5-15M) exceed typical security **Deposit** amounts (IDR 1-3M).
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-blue)](<>)
-[![Hono](https://img.shields.io/badge/Framework-Hono-black)](<>)
+[![Hono](https://img.shields.io/badge/Framework-Hono%20v4-black)](<>)
 [![Cloudflare Workers](https://img.shields.io/badge/Runtime-Cloudflare%20Workers-orange)](<>)
 [![Drizzle ORM](https://img.shields.io/badge/ORM-Drizzle-teal)](<>)
 
 ---
 
-## 🎯 Problem & Solution
+## Problem & Solution
 
 ### The Problem
 
-- **9.3 juta mahasiswa** di Indonesia, 50% tinggal di kos-kosan sewaan
-- **IDR 4.6 Triliun** deposit beredar tanpa perlindungan
-- **70-80% sengketa** terkait deposit yang tidak dikembalikan
-- **Justice Gap:** Biaya pengacara (5-15 juta) > nilai deposit (1-3 juta)
+- **9.3M students** in Indonesia, roughly half renting `kos` or apartments
+- **IDR 4.6T** in annual **Deposit** circulation without neutral custody
+- **70-80% of rental disputes** involve withheld **Deposits** and missing move-in records
+- **Justice gap:** Lawyer/court costs (IDR 5-15M) exceed typical **Deposit** values (IDR 1-3M)
 
 ### The Solution
 
-1. **AI Smart Contracts** — Generate kontrak sewa KUHPerdata-compliant dalam 5 menit
-2. **AI Property Inspection** — Gemini Vision API untuk dokumentasi kondisi properti
-3. **Smart Escrow** — Deposit dipegang Midtrans, dirilis otomatis berdasarkan AI verdict
-4. **Automated Dispute Resolution** — AI sebagai arbiter netral (95% lebih murah, 98% lebih cepat)
-5. **Two-way Reputation System** — Rating untuk tenant & landlord
+1. **AI Smart Contracts** — Generate KUHPerdata-compliant **Contracts** with a **Fairness Score** (0-100)
+2. **AI Property Inspection** — Gemini Vision analysis for **Baseline Inspection** (`pre`) and **Check-out Inspection** (`post`) comparison
+3. **Smart Escrow** — **Deposit** and first-month rent safeguarded via Midtrans Snap API with atomic ledger-based **Settlement**
+4. **Automated Dispute Resolution** — Bounded 2-round AI **Mediation Round** issuing structured **Verdicts** before **Admin** escalation
+5. **Two-way Reputation & Subscriptions (Planned P2)** — Rating system for **Tenants**/**Landlords** and **Landlord** tier management (not yet implemented)
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
-| Layer                  | Technology                                                             | Purpose                      |
-| ---------------------- | ---------------------------------------------------------------------- | ---------------------------- |
-| **Runtime**            | Cloudflare Workers                                                     | Serverless edge computing    |
-| **Framework**          | [Hono](https://hono.dev) v4+                                           | Lightweight web framework    |
-| **OpenAPI**            | `@hono/zod-openapi`                                                    | Route documentation          |
-| **Auth**               | [Better Auth](https://www.better-auth.com)                             | Google OAuth                 |
-| **Database**           | [Neon](https://neon.tech) PostgreSQL                                   | Serverless Postgres          |
-| **Connection Pooling** | [Cloudflare Hyperdrive](https://developers.cloudflare.com/hyperdrive/) | Edge connection pooling      |
-| **ORM**                | [Drizzle ORM](https://orm.drizzle.team)                                | Type-safe queries            |
-| **Storage**            | Cloudflare R2                                                          | S3-compatible file storage   |
-| **AI**                 | Google Gemini / OpenRouter                                             | Vision API + text generation |
-| **Payment**            | [Midtrans](https://midtrans.com)                                       | Escrow & subscription        |
-| **Validation**         | [Zod](https://zod.dev)                                                 | Request/response validation  |
-| **Language**           | TypeScript (strict)                                                    | Type safety                  |
-| **Linting**            | Oxlint & Oxfmt                                                         | Fast lint & format           |
-
----
-
-## 📚 Documentation
-
-| Document                                               | Purpose                                                         |
-| ------------------------------------------------------ | --------------------------------------------------------------- |
-| **[GEMINI.MD](./GEMINI.MD)**                           | 🤖 AI Assistant Guide (lengkap dengan service guidelines)       |
-| **[CLAUDE.MD](./CLAUDE.MD)**                           | 🤖 AI Assistant Guide (ringkasan rules & workflow)              |
-| **[AGENTS.MD](./AGENTS.MD)**                           | 📐 Architecture rules & Golden Rules (WAJIB dibaca)             |
-| **[IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)** | 🗺️ Phase-by-phase implementation plan (50+ endpoints)           |
-| **[Geost_RentSafeAI.md](./Geost_RentSafeAI.md)**       | 📄 Product specification (background, solution, business model) |
+| Layer                  | Technology                                                                  | Purpose                                                 |
+| ---------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------- |
+| **Runtime**            | Cloudflare Workers (Wrangler)                                               | Serverless edge runtime                                 |
+| **Framework**          | [Hono](https://hono.dev) v4+                                                | Lightweight HTTP framework                              |
+| **OpenAPI**            | `@hono/zod-openapi` + `@scalar/hono-api-reference`                          | Typed routes, OpenAPI JSON, and Scalar UI               |
+| **Auth**               | [Better Auth](https://www.better-auth.com)                                  | Google OAuth and email/password cookie sessions         |
+| **Database**           | [Neon](https://neon.tech) PostgreSQL                                        | Serverless Postgres                                     |
+| **Connection Pooling** | [Cloudflare Hyperdrive](https://developers.cloudflare.com/hyperdrive/)      | Edge connection pooling (`env.HYPERDRIVE`)              |
+| **ORM**                | [Drizzle ORM](https://orm.drizzle.team)                                     | Type-safe queries and modular schema                    |
+| **Storage**            | [Cloudinary](https://cloudinary.com)                                        | Signed image upload and deletion                        |
+| **AI**                 | Google Gemini via Vercel AI SDK (`ai` + `@ai-sdk/google`)                   | Ordered Gemini 3.x fallback waterfall (`ai-models.ts`)  |
+| **Payment**            | [Midtrans](https://midtrans.com) Snap API                                   | **Escrow** payments and SHA-512 webhook verification    |
+| **Observability**      | [Sentry](https://sentry.io) (`@sentry/cloudflare`) + `evlog`                | Error tracking, tracing, and wide-event structured logs |
+| **Validation**         | [Zod](https://zod.dev) v4                                                   | Env, request, and response validation                   |
+| **Tooling**            | TypeScript strict (`tsgo`), Oxlint, Oxfmt, Bun (`scripts/test-isolated.ts`) | Typecheck, lint, format, and isolated tests             |
 
 ---
 
-## 🏗️ Architecture
+## Documentation
+
+| Document                                               | Purpose                                                          |
+| ------------------------------------------------------ | ---------------------------------------------------------------- |
+| **[AGENTS.MD](./AGENTS.MD)**                           | Architecture rules and Golden Rules (SSOT for AI agents)         |
+| **[GEMINI.MD](./GEMINI.MD)**                           | Concise Gemini quick reference                                   |
+| **[CLAUDE.MD](./CLAUDE.MD)**                           | Concise Claude Code quick reference                              |
+| **[IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)** | Actual backend status, endpoints, services, and backlog          |
+| **[../GLOSSARY.md](../GLOSSARY.md)**                   | Shared domain glossary across FE and BE                          |
+| **[Geost_RentSafeAI.md](./Geost_RentSafeAI.md)**       | Historical product specification (background and business model) |
+
+---
+
+## Architecture
 
 ```
-┌─────────────────────────────────────────────┐
-│           FRONTEND (Vercel)                 │
-│  Next.js + React + Tailwind + Vercel AI SDK │
-│  ↓ AI calls → Gemini/OpenRouter             │
-│  ↓ API calls → Backend                      │
-└──────────────┬──────────────────────────────┘
-               │ REST API (CORS enabled)
+┌──────────────────────────────────────────────┐
+│            FRONTEND (Vercel)                 │
+│  Next.js 16 + React 19 + Tailwind CSS v4     │
+│  Better Auth + TanStack Query + OpenAPI SDK  │
+│  ↓ All AI, DB, media, payment calls via BE   │
+└──────────────┬───────────────────────────────┘
+               │ REST API (CORS + cookies)
                ↓
-┌─────────────────────────────────────────────┐
-│         BACKEND (Cloudflare Workers)        │
-│  Hono + Better Auth + Hyperdrive            │
-│  ↓ Database → Neon PostgreSQL               │
-│  ↓ Storage → Cloudflare R2                  │
-│  ↓ Payment → Midtrans                       │
-│  ↓ AI → Gemini / OpenRouter                 │
-└─────────────────────────────────────────────┘
+┌──────────────────────────────────────────────┐
+│       BACKEND (Cloudflare Workers)           │
+│  Hono v4 + Better Auth + Hyperdrive          │
+│  Sentry (@sentry/cloudflare) + evlog         │
+│  ↓ Database → Neon PostgreSQL                │
+│  ↓ Storage  → Cloudinary (signed)            │
+│  ↓ Payment  → Midtrans Snap + SHA-512 hook   │
+│  ↓ AI       → Google Gemini (3.x fallback)   │
+└──────────────────────────────────────────────┘
 ```
 
-### Module Structure
+### Directory Structure
 
 ```
 src/
-├── modules/
-│   ├── auth/              # Better Auth (Google OAuth)
-│   ├── users/             # User management
-│   ├── properties/        # Property CRUD
-│   ├── bookings/          # Booking management
-│   ├── contracts/         # AI smart contracts
-│   ├── inspections/       # AI property inspection
-│   ├── escrows/           # Deposit escrow
-│   ├── payments/          # Payment processing
-│   ├── disputes/          # Dispute resolution
-│   ├── subscriptions/     # Landlord premium
-│   └── dashboard/         # User analytics
-├── services/
-│   ├── ai.service.ts      # Gemini/OpenRouter wrapper
-│   ├── r2.service.ts      # Cloudflare R2 storage
-│   ├── midtrans.service.ts # Payment & Escrow
-│   └── notification.service.ts # Email notifications
+├── index.ts                      # Worker entry point (Sentry + DB scope)
+├── app.ts                        # App wiring, middleware, OpenAPI, routes
+├── auth.ts                       # Better Auth configuration
+├── env.ts                        # Zod EnvSchema and Env type
+├── factory.ts                    # createRouter(), AppEnv, AppContext
 ├── db/
-│   ├── index.ts           # getDb(env) — fresh client per request
-│   └── schema.ts          # All Drizzle schemas
-└── middlewares/
-    └── cors.ts            # CORS configuration
+│   ├── index.ts                  # getDb(env) — fresh client per request
+│   ├── scope.ts                  # runWithDbScope cleanup via AsyncLocalStorage
+│   ├── ping.ts                   # DB connectivity check for /health/ready
+│   └── schema/                   # Modular Drizzle schema (auth, bookings, contracts,
+│                                 # disputes, escrows, inspections, payments, properties)
+├── lib/
+│   ├── common-schemas.ts         # Shared Zod/OpenAPI schemas
+│   ├── logger.ts                 # Structured logger wrapper
+│   ├── errors/                   # Domain error classes & HTTP error envelopes
+│   └── observability/            # Sentry Workers SDK & evlog integration
+├── middleware/
+│   ├── auth.ts                   # Session & role guards
+│   ├── cors.ts                   # Origin allowlist CORS
+│   ├── rate-limit.ts             # Request rate limiting
+│   ├── request-id.ts             # Request correlation ID
+│   └── security-headers.ts       # Security response headers
+├── modules/
+│   ├── auth/                     # /api/auth/* (Better Auth)
+│   ├── users/                    # /api/users/*
+│   ├── properties/               # /api/properties/*
+│   ├── bookings/                 # /api/bookings/*
+│   ├── contracts/                # /api/contracts/*
+│   ├── inspections/              # /api/inspections/*
+│   ├── escrows/                  # /api/escrows/*
+│   ├── payments/                 # /api/payments/*
+│   ├── webhooks/                 # /api/webhooks/*
+│   ├── disputes/                 # /api/disputes/*
+│   ├── statistics/               # /api/statistics
+│   └── health/                   # /health, /health/ready
+├── services/
+│   ├── ai-models.ts              # Shared Gemini 3.x fallback & timeout runner
+│   ├── ai.service.ts             # Contract generation & Fairness Score
+│   ├── inspection-ai.service.ts  # Gemini Vision analysis & comparison
+│   ├── dispute-ai.service.ts     # 2-round AI arbitration & amount clamping
+│   ├── inspections.service.ts    # Inspection orchestration & persistence
+│   ├── cloudinary.service.ts     # Upload/destroy with timeout
+│   ├── cloudinary-signer.ts      # Request signing & public ID sanitization
+│   ├── midtrans.service.ts       # Snap API & timing-safe webhook verification
+│   ├── settlement.service.ts     # Atomic ledger-based Escrow Settlement
+│   └── payout.service.ts         # Payout abstraction for disbursement
+└── scripts/
+    └── generate-openapi.ts       # bun run openapi:generate
 ```
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 
 - [Bun](https://bun.sh/) 1.0+
 - [Cloudflare Wrangler CLI](https://developers.cloudflare.com/workers/wrangler/)
-- PostgreSQL database (Neon recommended)
-- Cloudflare Hyperdrive setup
+- Docker (for local PostgreSQL via `docker-compose.yml`) or a Neon PostgreSQL database
 
-### 1. Clone & Install
+### 1. Install Dependencies
 
 ```bash
 bun install
@@ -133,151 +160,157 @@ bun install
 cp .env.example .env
 ```
 
-Edit `.env` dan isi dengan credentials Anda (lihat [Environment Variables](#-environment-variables)).
+For local `wrangler dev`, also configure `.dev.vars` (never commit secrets). See [Environment Variables](#environment-variables) below.
 
-### 3. Setup Database
+### 3. Start Local Database & Sync Schema
 
 ```bash
-bun db:push          # Sync schema ke database
+bun run db:start     # Start local PostgreSQL container
+bun run push         # Sync Drizzle schema to database
 ```
 
 ### 4. Start Development Server
 
 ```bash
-bun dev              # Runs on http://localhost:8000
+bun dev              # Runs wrangler dev on http://localhost:8787
 ```
 
 ### 5. View API Documentation
 
-- **OpenAPI JSON:** http://localhost:8000/doc
-- **Scalar UI:** http://localhost:8000/reference
+- **Hono OpenAPI JSON:** `http://localhost:8787/doc`
+- **Merged OpenAPI JSON (with Better Auth):** `http://localhost:8787/api/openapi.json`
+- **Scalar UI:** `http://localhost:8787/reference`
 
 ---
 
-## 📝 Database Commands
+## Database Commands
 
 ```bash
-bun db:push          # Sync schema to database (development)
-bun db:generate      # Generate migration files
-bun db:migrate       # Apply migrations (production)
-bun db:studio        # Open Drizzle Studio (GUI)
+bun run db:start     # Start local Postgres (docker-compose up -d)
+bun run db:stop      # Stop local Postgres (docker-compose down)
+bun run db:reset     # Wipe volume and restart local Postgres
+bun run push         # Push Drizzle schema directly (development)
+bun run db:generate  # Generate SQL migration files
+bun run db:migrate   # Apply SQL migrations
+bun run db:m         # Generate and apply migrations
+bun run db:studio    # Open Drizzle Studio
 ```
 
 ---
 
-## 🔧 Development Commands
+## Development Commands
 
 ```bash
-bun dev              # Start dev server with hot reload
-bun run fl           # Format & lint (oxfmt + oxlint)
-bun run check        # TypeScript type check (tsc --noEmit)
-bun run openapi:generate  # Generate OpenAPI spec
+bun dev                  # Start wrangler dev (http://localhost:8787)
+bun run test             # Run isolated Bun test suite (scripts/test-isolated.ts)
+bun run fl               # Lint (--deny-warnings) and format
+bun run lint             # Oxlint check (--deny-warnings)
+bun run format:check     # Oxfmt check
+bun run check            # tsgo --noEmit on src/ and tests/
+bun run openapi:generate # Regenerate openapi.json
+bun run openapi:check    # Verify openapi.json has no uncommitted drift
+bun run cf-typegen       # Regenerate CloudflareBindings types
+bun run deploy           # Deploy via scripts/deploy-with-sentry.sh
 ```
 
-### Adding New Features
+### Adding a New Feature
 
-1. Update `src/db/schema.ts` → `bun db:push`
-2. Create `[name].schema.ts` (Zod schemas)
-3. Create `[name].routes.ts` (`createRoute` definitions)
-4. Create `[name].handlers.ts` (Hono handlers)
-5. Create `index.ts` (`createRouter()` + mount routes)
-6. Register module in `src/app.ts`
-7. `bun run openapi:generate`
-8. `bun run fl && bun run check`
+1. Update the relevant table file in `src/db/schema/` (export from `src/db/schema/index.ts`) and run `bun run push`
+2. Create `src/modules/[domain]/[name].schema.ts`, `[name].routes.ts`, `[name].handlers.ts`, and `index.ts` (using `createRouter()`)
+3. Mount the router in `src/app.ts`
+4. Run `bun run openapi:generate`
+5. Run `bun run fl && bun run check && bun run test && bun run openapi:check`
 
 ---
 
-## 🌍 Environment Variables
+## Environment Variables
 
-| Variable               | Description                  | Required | Example                           |
-| ---------------------- | ---------------------------- | -------- | --------------------------------- |
-| `DATABASE_URL`         | PostgreSQL connection string | ✅       | `postgres://user:pass@host/db`    |
-| `BETTER_AUTH_SECRET`   | Secret key (min 32 chars)    | ✅       | `your-secret-key-min-32-chars...` |
-| `BETTER_AUTH_URL`      | Base URL for auth            | ✅       | `https://api.rentsafe.ai`         |
-| `GOOGLE_CLIENT_ID`     | Google OAuth client ID       | ✅       | `xxx.apps.googleusercontent.com`  |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret   | ✅       | `GOCSPX-xxx`                      |
-| `FRONTEND_URLS`        | Allowed frontend URLs        | ✅       | `https://app.rentsafe.ai`         |
-| `GEMINI_API_KEY`       | Google AI Studio key         | ⏳       | `AIzaSy...`                       |
-| `OPENROUTER_API_KEY`   | Alternative AI provider      | ⏳       | `sk-or-...`                       |
-| `R2_ACCOUNT_ID`        | Cloudflare R2 account        | ⏳       | `xxx`                             |
-| `R2_ACCESS_KEY_ID`     | R2 access key                | ⏳       | `xxx`                             |
-| `R2_SECRET_ACCESS_KEY` | R2 secret key                | ⏳       | `xxx`                             |
-| `R2_PUBLIC_URL`        | R2 public URL                | ⏳       | `https://r2.pub...`               |
-| `R2_BUCKET_NAME`       | R2 bucket name               | ⏳       | `rentsafe-assets`                 |
-| `MIDTRANS_SERVER_KEY`  | Midtrans server key          | ⏳       | `SB-Mid-server-xxx`               |
-| `MIDTRANS_CLIENT_KEY`  | Midtrans client key          | ⏳       | `SB-Mid-client-xxx`               |
-| `MIDTRANS_ENVIRONMENT` | Midtrans environment         | ⏳       | `sandbox` or `production`         |
-| `RESEND_API_KEY`       | Resend email API key         | ⏳       | `re_xxx`                          |
-| `NODE_ENV`             | Environment                  | ❌       | `development` or `production`     |
+Matches `src/env.ts` and `.env.example`:
 
----
-
-## 📊 Implementation Status
-
-| Phase                           | Status         | Features                        |
-| ------------------------------- | -------------- | ------------------------------- |
-| **Phase 1: Foundation**         | 🔄 In Progress | Auth ✅, Properties ⏳, R2 ⏳   |
-| **Phase 2: Rental Lifecycle**   | ⏳ Pending     | Contracts, Bookings             |
-| **Phase 3: AI Inspection**      | ⏳ Pending     | Gemini Vision, Damage Detection |
-| **Phase 4: Escrow & Payments**  | ⏳ Pending     | Midtrans, Escrow                |
-| **Phase 5: Dispute Resolution** | ⏳ Pending     | AI Arbitration                  |
-| **Phase 6: Dashboard & Polish** | ⏳ Pending     | Analytics, Notifications        |
-
-**Detail lengkap:** [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)
+| Variable                       | Description                                      | Required | Notes                                      |
+| ------------------------------ | ------------------------------------------------ | -------- | ------------------------------------------ |
+| `DATABASE_URL`                 | PostgreSQL connection string (local/fallback)    | Yes      | Production uses `env.HYPERDRIVE` binding   |
+| `BETTER_AUTH_SECRET`           | Better Auth secret (min 32 chars)                | Yes      | Generate a strong random string            |
+| `BETTER_AUTH_URL`              | Base URL of this backend API                     | Yes      | e.g. `http://localhost:8787`               |
+| `GOOGLE_CLIENT_ID`             | Google OAuth client ID                           | Yes      | From Google Cloud Console                  |
+| `GOOGLE_CLIENT_SECRET`         | Google OAuth client secret                       | Yes      | From Google Cloud Console                  |
+| `FRONTEND_URLS`                | Comma-separated allowed frontend origins (CORS)  | Yes      | e.g. `http://localhost:3000`               |
+| `CLOUDINARY_CLOUD_NAME`        | Cloudinary cloud name                            | Yes      | Signed image upload/destroy                |
+| `CLOUDINARY_API_KEY`           | Cloudinary API key                               | Yes      | Signed image upload/destroy                |
+| `CLOUDINARY_API_SECRET`        | Cloudinary API secret                            | Yes      | Signed image upload/destroy                |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Google Gemini API key (`@ai-sdk/google`)         | Yes      | Powers contract, inspection, dispute AI    |
+| `MIDTRANS_SERVER_KEY`          | Midtrans server key                              | Yes      | Snap API and SHA-512 webhook signature     |
+| `MIDTRANS_IS_PRODUCTION`       | `"true"` or `"false"`                            | No       | Defaults to `"false"` (sandbox)            |
+| `NODE_ENV`                     | `"development"` or `"production"`                | No       | Runtime mode                               |
+| `SENTRY_DSN`                   | Sentry DSN                                       | No       | No-op when unset (local dev/test/CI)       |
+| `SENTRY_ENVIRONMENT`           | Sentry environment label                         | No       | e.g. `development`, `production`           |
+| `SENTRY_RELEASE`               | Release SHA for Sentry                           | No       | Injected automatically by deploy script    |
+| `SENTRY_TRACES_SAMPLE_RATE`    | Trace sample rate (`0..1`)                       | No       | Defaults to `0.05`                         |
+| `SENTRY_ORG`                   | Sentry organization slug (deploy-time)           | Deploy   | Used for sourcemap upload                  |
+| `SENTRY_PROJECT`               | Sentry project slug (deploy-time)                | Deploy   | Defaults to `rentsafe-ai-be`               |
+| `SENTRY_AUTH_TOKEN`            | Sentry auth token (deploy-time)                  | Deploy   | Used for sourcemap upload                  |
+| `CLOUDFLARE_ACCOUNT_ID`        | Cloudflare account ID (manual local deploy only) | Deploy   | Auto-provided in Cloudflare Workers Builds |
+| `CLOUDFLARE_API_TOKEN`         | Cloudflare API token (manual local deploy only)  | Deploy   | Auto-provided in Cloudflare Workers Builds |
 
 ---
 
-## 🚀 Deployment
+## Implementation Status & API Endpoints
 
-### Cloudflare Workers
+| Module            | Base Path          | Status  | Notes                                              |
+| ----------------- | ------------------ | ------- | -------------------------------------------------- |
+| **Health**        | `/health`          | Live    | Liveness (`/health`) and DB readiness (`/ready`)   |
+| **Auth**          | `/api/auth/*`      | Live    | Better Auth (Google OAuth, email/password)         |
+| **Users**         | `/api/users/*`     | Live    | Profile and role update (`PATCH /api/users/me`)    |
+| **Properties**    | `/api/properties`  | Live    | CRUD, search, keyset pagination, Cloudinary upload |
+| **Bookings**      | `/api/bookings`    | Live    | Request, list, accept, reject, cancel              |
+| **Contracts**     | `/api/contracts`   | Live    | AI generate, detail, sign, Fairness Score          |
+| **Statistics**    | `/api/statistics`  | Live    | Role-aware dashboard statistics                    |
+| **Inspections**   | `/api/inspections` | Live    | Baseline (`pre`) & Check-out (`post`) AI vision    |
+| **Escrows**       | `/api/escrows`     | Live    | Snap payment, propose/accept **Settlement**        |
+| **Payments**      | `/api/payments`    | Live    | **Payment** ledger history                         |
+| **Webhooks**      | `/api/webhooks`    | Live    | Midtrans SHA-512 verified callback                 |
+| **Disputes**      | `/api/disputes`    | Live    | 2-round AI mediation, evidence, **Admin** resolve  |
+| **Reviews**       | _(backlog P2)_     | Planned | Two-way reputation system                          |
+| **Subscriptions** | _(backlog P2)_     | Planned | **Landlord** Free/Pro tiers                        |
+
+Full endpoint table: [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)
+
+---
+
+## Deployment & CI
+
+### Deploy
 
 ```bash
-wrangler deploy          # Deploy to production
-wrangler tail            # Watch production logs
-wrangler deploy --dry-run  # Test deployment without deploying
+bun run deploy                               # Bundle, inject Sentry debug IDs/release, deploy
+bash scripts/deploy-with-sentry.sh --dry-run # Verify bundle and deploy args without publishing
+wrangler tail                                # Watch live production logs
 ```
 
-### CI/CD
+### CI Pipeline (`.github/workflows/backend.yml`)
 
-- GitHub Actions workflow otomatis untuk lint, format, typecheck
-- Deploy manual via `wrangler deploy` (tidak auto-deploy untuk menghindari double deployment)
+Runs on pushes and PRs to `main`:
 
----
-
-## 📖 API Endpoints
-
-| Module            | Endpoints                 | Status                        |
-| ----------------- | ------------------------- | ----------------------------- |
-| **Auth**          | `/api/auth/*`             | ✅ Better Auth (Google OAuth) |
-| **Users**         | `/api/me`, `/api/users/*` | ⏳ TODO                       |
-| **Properties**    | `/api/properties`         | ⏳ TODO                       |
-| **Bookings**      | `/api/bookings`           | ⏳ TODO                       |
-| **Contracts**     | `/api/contracts`          | ⏳ TODO                       |
-| **Inspections**   | `/api/inspections`        | ⏳ TODO                       |
-| **Escrows**       | `/api/escrows`            | ⏳ TODO                       |
-| **Payments**      | `/api/payments`           | ⏳ TODO                       |
-| **Disputes**      | `/api/disputes`           | ⏳ TODO                       |
-| **Subscriptions** | `/api/subscriptions`      | ⏳ TODO                       |
-| **Dashboard**     | `/api/dashboard/*`        | ⏳ TODO                       |
-
-**Total:** ~50 endpoints planned. **Full list:** [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md#-api-endpoints-summary)
+- `lint` (`bun run lint`)
+- `format` (`bun run format:check`)
+- `typecheck` (`bun run check`)
+- `test` (`bun run test`)
+- `openapi-check` (`bun run openapi:check`)
+- `build-dry-run` (`bash scripts/deploy-with-sentry.sh --dry-run`)
+- `smoke-test-local` (`bash scripts/smoke-test-local.sh`)
+- `smoke-test` (post-deploy live `/health` and `/health/ready` check on `main` when `PRODUCTION_API_URL` secret is set)
 
 ---
 
-## 🤝 Contributing
+## Contributing
 
-1. Baca [AGENTS.MD](./AGENTS.MD) untuk architecture rules
-2. Baca [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) untuk current priorities
-3. Ikuti Golden Rules (terutama: `createRouter()`, OpenAPI docs, no singletons)
-4. Run `bun run fl && bun run check` sebelum commit
-5. Buat pull request dengan deskripsi jelas
+1. Read [AGENTS.MD](./AGENTS.MD) for architecture and Golden Rules
+2. Check [../GLOSSARY.md](../GLOSSARY.md) for domain terms
+3. Run `bun run fl && bun run check && bun run test && bun run openapi:check` before opening a PR
+4. Open a pull request against `main`
 
 ---
 
-## 📄 License
+## License
 
 Proprietary — RentSafe AI © 2026
-
----
-
-**Built with:** Hono · Cloudflare Workers · Drizzle ORM · Better Auth · Neon PostgreSQL · Hyperdrive
